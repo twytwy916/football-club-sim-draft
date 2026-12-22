@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="zh-HK">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>領隊之路：足球球會模擬經營器</title>
   <link rel="stylesheet" href="css/style.css">
 </head>
+
 <body>
 
   <!-- 開局自定義 Modal -->
@@ -31,7 +33,8 @@
         <label>球隊隊徽 (Emoji)</label>
         <input type="text" id="setup-badge" value="🦁" style="font-size: 20px; width: 80px; text-align: center;">
       </div>
-      <button class="btn btn-primary" style="width: 100%; margin-top: 15px; padding: 12px;" onclick="confirmSetup()">確定創建並開季 🚀</button>
+      <button class="btn btn-primary" style="width: 100%; margin-top: 15px; padding: 12px;"
+        onclick="confirmSetup()">確定創建並開季 🚀</button>
     </div>
   </div>
 
@@ -39,16 +42,20 @@
   <div id="match-report-modal" class="modal-overlay" style="display: none;">
     <div class="modal-content" style="max-width: 520px;">
       <h2 style="color: var(--accent-gold);">📊 賽後球員成長與疲勞結算</h2>
-      <div id="report-match-score" style="font-size: 20px; font-weight: 700; text-align: center; margin: 12px 0; color: #fff;"></div>
+      <div id="report-match-score"
+        style="font-size: 20px; font-weight: 700; text-align: center; margin: 12px 0; color: #fff;"></div>
       <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 12px;">以下正選球員根據本場表現與個別訓練重點獲得屬性成長：</p>
-      <div id="report-players-list" style="max-height: 240px; overflow-y: auto; background: rgba(0,0,0,0.25); border-radius: 8px; padding: 10px; font-size: 13px;"></div>
-      <button class="btn btn-primary" style="width: 100%; margin-top: 16px; padding: 10px;" onclick="closeReportModal()">返回球會總部</button>
+      <div id="report-players-list"
+        style="max-height: 240px; overflow-y: auto; background: rgba(0,0,0,0.25); border-radius: 8px; padding: 10px; font-size: 13px;">
+      </div>
+      <button class="btn btn-primary" style="width: 100%; margin-top: 16px; padding: 10px;"
+        onclick="closeReportModal()">返回球會總部</button>
     </div>
   </div>
 
   <!-- 遊戲主體容器 -->
   <div class="game-container" id="main-ui" style="display: none;">
-    
+
     <!-- 頂部資訊列 -->
     <header>
       <div class="club-profile">
@@ -58,7 +65,7 @@
           <div class="club-league-tag" id="display-league-tag">超級聯賽</div>
         </div>
       </div>
-      
+
       <div class="stats-pills">
         <div class="stat-pill">
           <span class="label">球會資金</span>
@@ -72,17 +79,24 @@
           <span class="label">球迷聲望</span>
           <span class="val" id="val-rep">1,200 ★</span>
         </div>
+        <div class="stat-pill" style="cursor: pointer; border-color: rgba(56, 189, 248, 0.4);"
+          onclick="openFinanceModal()" title="點擊檢視球隊詳細薪資與收支概覽">
+          <span class="label" style="color: #38bdf8;">每週薪資 📊</span>
+          <span class="val" id="val-total-wage" style="color: #38bdf8;">$0 /週</span>
+        </div>
       </div>
     </header>
 
     <!-- 頁籤導航 -->
     <nav class="nav-tabs">
-      <button class="nav-tab active" onclick="switchTab('tab-squad')">👥 一隊名冊 (18人)</button>
+      <button class="nav-tab active" onclick="switchTab('tab-squad')">👥 一隊主力</button>
+      <button class="nav-tab" onclick="switchTab('tab-youth')">🌱 青訓學院與預備隊</button>
+      <button class="nav-tab" onclick="switchTab('tab-transfer-hub')">💼 轉會與報價中心</button>
       <button class="nav-tab" onclick="switchTab('tab-match')">⚽ 賽事與日程表</button>
       <button class="nav-tab" onclick="switchTab('tab-table')">🏆 聯賽積分榜</button>
       <button class="nav-tab" onclick="switchTab('tab-opponents')">🛡️ 聯賽各隊特色</button>
       <button class="nav-tab" onclick="switchTab('tab-scout')">🔭 派遣球探</button>
-      <button class="nav-tab" onclick="switchTab('tab-market')">💼 轉會商討</button>
+      <button class="nav-tab" onclick="switchTab('tab-market')">🌐 球員市場與自由身</button>
       <button class="nav-tab" onclick="switchTab('tab-facilities')">🏢 設施擴建</button>
     </nav>
 
@@ -91,13 +105,120 @@
       <!-- 一隊名冊分頁 -->
       <section id="tab-squad" class="tab-pane active">
         <div class="card">
-          <div class="card-header">
-            <span class="card-title">球隊陣容名單 (需維持 11 名正選上陣)</span>
-            <div>
-              <button class="btn btn-secondary" onclick="healAllSquad()">💆 全隊水療復原 ($2,000)</button>
+          <div class="card-header" style="flex-wrap: wrap; gap: 10px;">
+            <span class="card-title">戰術陣型佈置與球員名冊（拖曳頭像至球場換人 / 點擊查看詳情）</span>
+            <div style="display: flex; gap: 8px; align-items: center; flex-wrap: wrap;">
+              <!-- 戰術陣型切換選單 -->
+              <label style="font-size: 12px; color: var(--text-muted); font-weight: 600;">戰術陣型：</label>
+              <select id="formation-select" class="custom-select" onchange="changeFormation(this.value)"
+                style="padding: 5px 10px; font-weight: bold; color: var(--accent-green);">
+                <option value="4-3-3">4-3-3 進攻全攻全守</option>
+                <option value="4-4-2">4-4-2 經典均衡壓迫</option>
+                <option value="3-5-2">3-5-2 密集翼衛反擊</option>
+              </select>
+
+              <!-- 一鍵最強陣容 -->
+              <button class="btn btn-primary" onclick="autoSelectBestLineup()">
+                ⚡ 依陣型排最強 11 人
+              </button>
+
+              <!-- 全隊水療復原 -->
+              <button class="btn btn-secondary" onclick="healAllSquad()">
+                🧘 全隊水療復原 ($2,000)
+              </button>
             </div>
           </div>
-          <div class="roster-grid" id="roster-container"></div>
+
+          <!-- 2D 綠茵球場戰術板 -->
+          <div class="tactical-board-wrapper" style="margin-bottom: 20px;">
+            <div id="tactical-pitch" class="tactical-pitch">
+              <div class="pitch-halfway-line"></div>
+              <div class="pitch-center-circle"></div>
+              <div class="pitch-penalty-area top"></div>
+              <div class="pitch-penalty-area bottom"></div>
+              <div id="pitch-players-container"></div>
+            </div>
+          </div>
+
+          <!-- 下方球員純頭像網格容器 -->
+          <div style="margin-top: 15px;">
+            <div
+              style="font-size: 13px; font-weight: bold; color: var(--text-muted); margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center;">
+              <span>👥 球隊全體名冊（點擊頭像檢視詳情 / 訓練 · 按住可拖曳至球場換人）</span>
+              <span id="squad-counter-badge" style="color: var(--accent-green); font-size: 12px;">11 / 18 名正選</span>
+            </div>
+            <!-- 這裡直接沿用原本的 roster-container，徹底覆蓋舊長卡片 -->
+            <div id="roster-container" class="roster-avatar-grid"></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 獨立青訓學院與預備隊分頁 -->
+      <section id="tab-youth" class="tab-pane">
+        <div class="card">
+          <div class="card-header" style="flex-wrap: wrap; gap: 10px;">
+            <div>
+              <span class="card-title">🌱 自家青訓學院與預備隊 (Youth Academy & Reserves)</span>
+              <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">
+                升級青訓設施可顯著提高每年 10 月進補及特招球員的潛力天賦。簽約後的小將在預備隊每週自動踢預備聯賽累積實戰經驗，隨時可調升一線隊！
+              </div>
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center;">
+              <button class="btn btn-primary" onclick="scoutSpecialYouthTalent()">
+                🔭 專項特招一名天才學徒 ($15,000)
+              </button>
+            </div>
+          </div>
+
+          <!-- 青訓設施與每週支出概況 -->
+          <div
+            style="display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; margin-bottom: 20px;"
+            id="youth-facilities-container"></div>
+
+          <!-- 梯隊名冊：青訓學徒 vs 預備隊 -->
+          <div class="grid-2col">
+            <div class="card" style="margin-bottom: 0;">
+              <div class="card-header">
+                <span class="card-title">🌱 U17 青訓學院學徒名單</span>
+                <span style="font-size: 11px; color: var(--accent-gold);" id="youth-count-badge">0 名學徒</span>
+              </div>
+              <div id="youth-intake-list" style="display: flex; flex-direction: column; gap: 8px; min-height: 200px;">
+              </div>
+            </div>
+
+            <div class="card" style="margin-bottom: 0;">
+              <div class="card-header">
+                <div>
+                  <span class="card-title">🛡️ 預備隊陣容 (Reserves - 每週出戰預備聯賽)</span>
+                  <div style="font-size: 11px; color: var(--text-muted);">每週自動參加 U21 預備隊聯賽，以賽代練穩定漲點</div>
+                </div>
+                <span style="font-size: 11px; color: var(--accent-green);" id="reserves-count-badge">0 名球員</span>
+              </div>
+              <div id="reserves-squad-list" style="display: flex; flex-direction: column; gap: 8px; min-height: 200px;">
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 球員詳細資料圖示彈窗 (相容我方與對手球探資料) -->
+      <div id="player-modal" class="modal-overlay" style="display: none;"
+        onclick="if(event.target===this) closePlayerModal()">
+        <div class="modal-card">
+          <div class="modal-header">
+            <h3 id="modal-player-title" style="margin: 0; font-size: 18px; color: #fff;">球員詳細檔案</h3>
+            <button class="modal-close-btn" onclick="closePlayerModal()">✕</button>
+          </div>
+          <div id="modal-player-body"></div>
+        </div>
+      </div>
+
+      <!-- 獨立轉會交易、財政預算與報價管理中心分頁 -->
+      <section id="tab-transfer-hub" class="tab-pane">
+        <div class="card">
+          <div id="transfer-hub-main-container">
+            <!-- 由 JS 動態渲染財務概況、掛牌名冊、多方報價單與成交歷史 -->
+          </div>
         </div>
       </section>
 
@@ -128,9 +249,10 @@
             </div>
 
             <div class="commentary-box" id="match-commentary">點擊「開展聯賽對決」以模擬球場即時戰況...</div>
-            
+
             <div style="display: flex; gap: 10px; margin-top: 14px;">
-              <button class="btn btn-primary" id="btn-play-match" style="flex: 2;" onclick="startMatchSimulation()">⚔️ 開展本週賽事</button>
+              <button class="btn btn-primary" id="btn-play-match" style="flex: 2;" onclick="startMatchSimulation()">⚔️
+                開展本週賽事</button>
             </div>
           </div>
 
@@ -228,14 +350,65 @@
         </div>
       </section>
 
-      <!-- 轉會市場分頁 -->
+      <!-- 球員市場分頁 (包含全域球員、自由身、篩選排序與詢問意向) -->
       <section id="tab-market" class="tab-pane">
         <div class="card">
-          <div class="card-header">
-            <span class="card-title">聯賽球員轉會商討名單</span>
-            <button class="btn btn-secondary" onclick="refreshTransferMarket()">🔄 刷新市場清單</button>
+          <div class="card-header" style="flex-wrap: wrap; gap: 10px;">
+            <div>
+              <span class="card-title">🌐 全域球員市場與自由球員庫</span>
+              <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">
+                檢索聯賽所有球員及無合約自由身，可派遣球探考察、詢問轉會意願並開展轉會收購談判。
+              </div>
+            </div>
+            <div style="display: flex; gap: 8px; align-items: center;">
+              <button class="btn btn-secondary" onclick="generateYouthIntake(true)">
+                🌱 視察青訓學院新秀
+              </button>
+            </div>
           </div>
-          <div class="market-list" id="market-container"></div>
+
+          <!-- 市場多條件篩選與排序控制列 -->
+          <div
+            style="background: rgba(0,0,0,0.25); border: 1px solid var(--border-glass); border-radius: 10px; padding: 12px; margin-bottom: 16px; display: flex; flex-wrap: wrap; gap: 12px; align-items: center;">
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <span style="font-size: 11px; color: var(--text-muted); font-weight: bold;">位置篩選:</span>
+              <select id="market-filter-pos" class="custom-select" onchange="renderGlobalMarket()">
+                <option value="ALL">全部位置 (ALL)</option>
+                <option value="GK">守門員 (GK)</option>
+                <option value="DF">後衛 (DF/CB/LB/RB)</option>
+                <option value="MF">中場 (MF/CM/CAM/CDM)</option>
+                <option value="FW">前鋒 (FW/ST/LW/RW)</option>
+              </select>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <span style="font-size: 11px; color: var(--text-muted); font-weight: bold;">球會合約狀態:</span>
+              <select id="market-filter-club" class="custom-select" onchange="renderGlobalMarket()">
+                <option value="ALL">所有球員</option>
+                <option value="FREE">無合約自由身 (Free Agent)</option>
+                <option value="CLUBS">其他聯賽球會所屬</option>
+                <option value="YOUTH">青訓學院新秀</option>
+              </select>
+            </div>
+
+            <div style="display: flex; align-items: center; gap: 6px;">
+              <span style="font-size: 11px; color: var(--text-muted); font-weight: bold;">排列順序:</span>
+              <select id="market-sort-by" class="custom-select" onchange="renderGlobalMarket()">
+                <option value="ovr-desc">評分 OVR (高至低)</option>
+                <option value="ovr-asc">評分 OVR (低至高)</option>
+                <option value="val-desc">身價估值 (高至低)</option>
+                <option value="val-asc">身價估值 (低至高)</option>
+                <option value="age-asc">年齡 (年輕優先)</option>
+              </select>
+            </div>
+
+            <div style="margin-left: auto; font-size: 11px; color: var(--accent-gold);" id="market-result-count">
+              符合條件：0 名球員
+            </div>
+          </div>
+
+          <!-- 球員卡片網格 -->
+          <div id="global-market-grid" class="opponents-grid"></div>
         </div>
       </section>
 
@@ -251,10 +424,23 @@
     </main>
   </div>
 
+  <!-- 球會財政狀況詳細彈窗 (Finance Modal) -->
+  <div id="finance-modal" class="modal-overlay" style="display: none;"
+    onclick="if(event.target===this) closeFinanceModal()">
+    <div class="modal-card" style="max-width: 520px;">
+      <div class="modal-header">
+        <h3 style="margin: 0; font-size: 18px; color: #fff;">📊 球會財政狀況與薪資損益概覽</h3>
+        <button class="modal-close-btn" onclick="closeFinanceModal()">✕</button>
+      </div>
+      <div id="finance-modal-body" style="padding: 18px;"></div>
+    </div>
+  </div>
+
   <!-- 浮動提示 Toast -->
   <div id="toast" class="toast">提示訊息</div>
 
   <!-- 引入外部邏輯腳本 -->
   <script src="js/main.js"></script>
 </body>
+
 </html>
