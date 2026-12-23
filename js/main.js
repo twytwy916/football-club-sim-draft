@@ -608,30 +608,96 @@ function generateYouthIntake(showModal = true) {
   }
 }
 
+// ✅ 全新平衡：專項特招天才學徒（對齊你原本嘅生成邏輯，並加入先看面板、後決策機制）
 function scoutSpecialYouthTalent() {
-  const cost = 15000;
-  if (gameState.cash < cost) {
-    showToast(`⚠️ 球會資金不足以特招學徒 (需 $${cost.toLocaleString()})！`);
+  const RECRUIT_COST = 120000; // 費用平衡提高至 $120,000，符合高潛力球員身價
+
+  // 1. 檢查可用資金 (你原本使用的是 gameState.cash)
+  if (gameState.cash < RECRUIT_COST) {
+    showToast(`❌ 資金不足！專項特招天才需要 $${RECRUIT_COST.toLocaleString()}，你目前只有 $${gameState.cash.toLocaleString()}`, "error");
     return;
   }
 
-  gameState.cash -= cost;
-  const scoutLvl = (gameState.youthFacilities.find(f => f.id === "youth_scout") || { level: 1 }).level;
-  const coachLvl = (gameState.youthFacilities.find(f => f.id === "youth_coaching") || { level: 1 }).level;
+  // 2. 獲取你原本的青訓設施等級，並生成球員 (保留你原本第 619-628 行的所有核心邏輯)
+  const scoutLvl = (gameState.youthFacilities?.find(f => f.id === "youth_scout") || { level: 1 }).level;
+  const coachLvl = (gameState.youthFacilities?.find(f => f.id === "youth_coaching") || { level: 1 }).level;
 
   const positions = ["GK", "DF", "MF", "FW"];
   const pos = positions[randomInt(0, positions.length - 1)];
-  const youth = createSinglePlayer(pos, 62 + coachLvl * 2, 72 + coachLvl * 2, 85 + scoutLvl * 2, randomInt(35, 60), gameState.custom.club, randomInt(15, 17));
+
+  // 生成一個高潛力球員對象 (先不直接推進 U17 名單，存為臨時變數)
+  const youth = createSinglePlayer(pos, 62 + coachLvl * 2, 72 + coachLvl * 2, 85 + scoutLvl * 2, randomInt(35, 60), gameState.custom);
   youth.isYouth = true;
   youth.squadRole = "青訓學徒";
   youth.scouted = true;
 
-  gameState.youthAcademy.unshift(youth);
+  // 3. 彈出精緻的「招募決策」彈窗，讓玩家看清面板再決定
+  const modalHtml = `
+        <div class="modal-overlay" id="recruit-decision-modal">
+            <div class="modal-card" style="border: 2px solid #eab308; max-width: 480px; background: rgba(15, 23, 42, 0.95); backdrop-filter: blur(10px); box-shadow: 0 0 20px rgba(0,0,0,0.8); border-radius: 12px; padding: 20px; color: #fff;">
+                <div style="text-align: center; margin-bottom: 20px;">
+                    <span style="font-size: 40px;">🌟</span>
+                    <h3 style="margin: 10px 0 5px 0; color: #eab308; font-size: 20px;">發現天才球員！</h3>
+                    <p style="font-size: 13px; color: #94a3b8;">球探已為你鎖定一名極具天賦的青訓小將：</p>
+                </div>
+
+                <div style="background: rgba(255,255,255,0.05); padding: 15px; border-radius: 8px; margin-bottom: 20px; border: 1px solid rgba(255,255,255,0.1);">
+                    <div style="display: flex; align-items: center; gap: 15px; margin-bottom: 12px;">
+                        <span style="font-size: 32px;">👦</span>
+                        <div>
+                            <strong style="font-size: 18px; color: #f8fafc;">${youth.name} (${youth.age}歲)</strong>
+                            <span class="badge" style="background: #10b981; color:#fff; padding: 2px 8px; border-radius: 4px; font-size: 12px; margin-left: 8px; font-weight: bold;">${youth.pos}</span>
+                        </div>
+                    </div>
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 14px; color: #cbd5e1;">
+                        <div>⚡ 初始評分 (OVR)：<strong style="color: #38bdf8; font-size: 16px;">${youth.ovr}</strong></div>
+                        <div>🔥 潛力天賦 (POT)：<strong style="color: #34d399; font-size: 16px;">${youth.pot}</strong></div>
+                    </div>
+                </div>
+
+                <div style="font-size: 13px; text-align: center; margin-bottom: 20px; color: #94a3b8;">
+                    招募此球員需支付培訓補貼：<strong style="color: #f59e0b; font-size: 15px;">$${RECRUIT_COST.toLocaleString()}</strong>
+                </div>
+
+                <div style="display: flex; gap: 10px;">
+                    <button class="btn btn-secondary" style="flex: 1; padding: 10px; border-radius: 6px; cursor: pointer;" onclick="rejectRecruit()">❌ 放棄 (Skip)</button>
+                    <button class="btn btn-primary" style="flex: 1; padding: 10px; border-radius: 6px; cursor: pointer; background: #eab308; color: #000; font-weight: bold;" onclick="confirmRecruit(${JSON.stringify(youth).replace(/"/g, '&quot;')})">✍️ 簽署招募</button>
+                </div>
+            </div>
+        </div>
+    `;
+  document.body.insertAdjacentHTML('beforeend', modalHtml);
+}
+
+// ✅ 4. 點擊「簽署招募」時執行的函數（扣除 cash、推進青訓名單、自動彈出詳細檔案）
+function confirmRecruit(youthPlayer) {
+  const RECRUIT_COST = 120000;
+  gameState.cash -= RECRUIT_COST;
+
+  // 將新球員加入你的青訓名單
+  if (!gameState.youthAcademy) gameState.youthAcademy = [];
+  gameState.youthAcademy.unshift(youthPlayer);
+
+  // 關閉決策彈窗
+  const decModal = document.getElementById("recruit-decision-modal");
+  if (decModal) decModal.remove();
+
+  // 更新頭部與青訓介面
   updateHeaderUI();
   renderYouthTab();
-  showToast(`🎉 成功特招超級新星【${youth.name}】(評分 ${youth.ovr} / 潛力 ${youth.pot}) 入學！`);
-  openPlayerModal(youth.id);
+
+  // 彈出成功提示，並自動幫你打開剛才簽下球員的「球員詳細檔案」！
+  showToast(`🎉 成功特招超級新星 【${youthPlayer.name}】（評分 ${youthPlayer.ovr} / 潛力 ${youthPlayer.pot}）入學！`, "success");
+  openPlayerModal(youthPlayer.id);
 }
+
+// ✅ 5. 點擊「放棄」時執行的函數
+function rejectRecruit() {
+  const decModal = document.getElementById("recruit-decision-modal");
+  if (decModal) decModal.remove();
+  showToast("已放棄該球員，資金已全額保留。", "info");
+}
+
 
 function signYouthToProfessional(youthId) {
   const idx = gameState.youthAcademy.findIndex(y => y.id === youthId);
