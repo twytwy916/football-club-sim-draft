@@ -4401,6 +4401,14 @@ function loadGame() {
     setupCurrentMatchUI();
 
     showToast(`💾 已自動載入存檔：${gameState.custom.club}（第 ${gameState.currentRound} 週）`);
+    // 🛡️ [防鬼影安全鎖] 確保已入隊球員絕對不會重複出現在自由市場中
+    if (Array.isArray(gameState.squad) && Array.isArray(gameState.freeAgents)) {
+      const squadIds = new Set(gameState.squad.map(p => p.id));
+      const reserveIds = new Set((gameState.reserves || []).map(p => p.id));
+
+      // 過濾自由市場，移除任何已存在於一隊或預備隊的球員
+      gameState.freeAgents = gameState.freeAgents.filter(p => !squadIds.has(p.id) && !reserveIds.has(p.id));
+    }
     return true;
   } catch (e) {
     console.warn("讀取存檔失敗：", e);
