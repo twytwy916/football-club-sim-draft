@@ -29,25 +29,29 @@ body {
   justify-content: center;
 }
 
+/* 1. 主容器改為標準左右分欄結構 */
 .game-container {
   width: 100%;
-  max-width: 1180px;
+  max-width: 1440px;
+  margin: 0 auto;
   display: flex;
   flex-direction: column;
   gap: 16px;
 }
 
-/* 頂部資訊列 */
+/* 2. 頂部資訊列：精緻橫向平鋪設計 (告別垂直字串堆疊) */
 header {
   background: var(--bg-card);
   border: 1px solid var(--border-glass);
   border-radius: 14px;
-  padding: 14px 20px;
+  padding: 14px 22px;
   display: flex;
   justify-content: space-between;
   align-items: center;
   backdrop-filter: blur(12px);
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+  flex-wrap: wrap;
+  gap: 14px;
 }
 
 .club-profile {
@@ -66,33 +70,40 @@ header {
   align-items: center;
   justify-content: center;
   font-size: 26px;
+  flex-shrink: 0;
+  box-shadow: 0 0 15px rgba(255, 209, 92, 0.2);
 }
 
 .club-name {
-  font-size: 18px;
+  font-size: 19px;
   font-weight: 800;
   color: #fff;
+  letter-spacing: 0.5px;
 }
 
 .club-league-tag {
   font-size: 12px;
   color: var(--text-muted);
+  margin-top: 2px;
 }
 
+/* 膠囊統計數據排版 */
 .stats-pills {
   display: flex;
   gap: 10px;
   flex-wrap: wrap;
+  align-items: center;
 }
 
 .stat-pill {
-  background: rgba(255, 255, 255, 0.05);
+  background: rgba(255, 255, 255, 0.04);
   border: 1px solid var(--border-glass);
-  padding: 6px 14px;
+  padding: 8px 14px;
   border-radius: 10px;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
+  min-width: 90px;
 }
 
 .stat-pill .label {
@@ -100,45 +111,134 @@ header {
   color: var(--text-muted);
   text-transform: uppercase;
   letter-spacing: 0.5px;
+  margin-bottom: 2px;
 }
 
 .stat-pill .val {
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 14px;
+  font-weight: 800;
   color: var(--accent-gold);
 }
 
-/* 頁籤導航 */
+/* 推進按鈕專屬：呼吸燈效果 */
+.btn-proceed-active {
+  background: linear-gradient(135deg, #eab308, #ca8a04) !important;
+  /* 金黃色漸變 */
+  color: #000 !important;
+  font-weight: 800 !important;
+  font-size: 1.1rem !important;
+  padding: 10px 24px !important;
+  border-radius: 8px;
+  box-shadow: 0 0 15px rgba(234, 179, 8, 0.6);
+  animation: pulse-btn 2s infinite;
+  cursor: pointer;
+}
+
+@keyframes pulse-btn {
+  0% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(234, 179, 8, 0.7);
+  }
+
+  70% {
+    transform: scale(1.03);
+    box-shadow: 0 0 0 10px rgba(234, 179, 8, 0);
+  }
+
+  100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(234, 179, 8, 0);
+  }
+}
+
+/* 3. 左右分欄主體區塊 (確保右側 main 不會跌落去) */
+.app-layout {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  /* minmax(0, 1fr) 防止內容撐爆或溢出 */
+  gap: 18px;
+  align-items: start;
+  width: 100%;
+}
+
+@media (max-width: 900px) {
+  .app-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 側邊欄導航 */
 .nav-tabs {
   display: flex;
-  gap: 8px;
-  border-bottom: 1px solid var(--border-glass);
-  padding-bottom: 8px;
-  overflow-x: auto;
+  flex-direction: column;
+  gap: 6px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-glass);
+  border-radius: 14px;
+  padding: 12px;
+  backdrop-filter: blur(12px);
+  position: sticky;
+  top: 16px;
 }
 
 .nav-tab {
   background: transparent;
   border: 1px solid transparent;
   color: var(--text-muted);
-  padding: 9px 16px;
+  padding: 10px 14px;
   border-radius: 8px;
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   transition: all 0.2s ease;
   white-space: nowrap;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  text-align: left;
+  width: 100%;
 }
 
 .nav-tab:hover {
   background: rgba(255, 255, 255, 0.05);
   color: #fff;
+  transform: translateX(3px);
 }
 
 .nav-tab.active {
   background: rgba(0, 230, 118, 0.15);
   border-color: var(--accent-green);
   color: var(--accent-green);
+  font-weight: 800;
+}
+
+/* 右側主區域 */
+main {
+  width: 100%;
+  min-width: 0;
+  /* 關鍵：保證 flex / grid 內部不會跑位 */
+}
+
+/* 修正任務中心卡片防止折字走位 */
+.task-card-item {
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border-glass);
+  border-radius: 12px;
+  padding: 14px 18px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-bottom: 12px;
+}
+
+.task-card-title {
+  white-space: nowrap;
+  /* 保證任務標題不垂直折行 */
+  font-size: 15px;
+  font-weight: 800;
+  color: #fff;
 }
 
 /* 內容區 */

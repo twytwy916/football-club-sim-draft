@@ -1,12 +1,33 @@
 /* =========================================================================
+   showToast 提示訊息功能
+   ========================================================================= */
+function showToast(message) {
+  const toast = document.getElementById("toast");
+  if (!toast) {
+    console.log("Toast: " + message);
+    return;
+  }
+  toast.innerText = message;
+  toast.classList.add("show");
+
+  if (window.toastTimeout) {
+    clearTimeout(window.toastTimeout);
+  }
+
+  window.toastTimeout = setTimeout(() => {
+    toast.classList.remove("show");
+  }, 2500);
+}
+
+/* =========================================================================
    1. 遊戲資料庫與全域狀態 (Game State)
    ========================================================================= */
 
-const CHINESE_FIRST_NAMES = ["陳", "李", "張", "黃", "林", "何", "周", "吳", "梁", "鄭"];
-const CHINESE_LAST_NAMES = ["文豪", "俊傑", "浩然", "梓軒", "家豪", "子朗", "逸天", "冠廷", "柏豪", "卓嵐"];
+const CHINESE_FIRST_NAMES = ["陳", "李", "張", "黃", "林", "何", "周", "吳", "梁", "鄭", "孫", "馮", "沈", "韓", "楊", "朱", "秦", "許", "何", "呂", "張", "孔", "曹", "嚴", "華", "金", "魏", "陶", "姜", "謝", "鄒"];
+const CHINESE_LAST_NAMES = ["文豪", "俊傑", "浩然", "梓軒", "家豪", "子朗", "逸天", "冠廷", "柏豪", "卓嵐", "智軒", "健吾", "嘉熙", "天宇", "啟泰", "思聰", "耀庭", "振宇", "國威", "浩宇", "澤林", "耀邦", "建安", "家謙", "正德", "學謙", "浩天", "承德"];
 
-const WESTERN_FIRST_NAMES = ["Lucas", "Mateo", "Alex", "Marcus", "David", "Sandro", "Kylian", "Kai", "Leo", "Mateus", "Erling", "Jude", "Bruno", "Kevin", "Cole", "Declan", "Bukayo"];
-const WESTERN_LAST_NAMES = ["Silva", "Santos", "Kane", "Mount", "Davies", "Modric", "Diaz", "Haaland", "Gavi", "Bellingham", "Mané", "Fernandes", "De Bruyne", "Rodri", "Palmer", "Rice", "Saka"];
+const WESTERN_FIRST_NAMES = ["Lucas", "Mateo", "Alex", "Marcus", "David", "Sandro", "Kylian", "Kai", "Leo", "Mateus", "Erling", "Jude", "Bruno", "Kevin", "Cole", "Declan", "Bukayo", "Harry", "Jack", "Mason", "Raheem", "Reece", "Trent", "Jadon", "Phil", "Jordan", "Conor", "Ollie", "Harvey", "Curtis", "James"];
+const WESTERN_LAST_NAMES = ["Silva", "Santos", "Kane", "Mount", "Davies", "Modric", "Diaz", "Haaland", "Gavi", "Bellingham", "Mané", "Fernandes", "De Bruyne", "Rodri", "Palmer", "Rice", "Saka", "Shaw", "Stones", "Walker", "Pickford", "Pope", "Trippier", "Maguire", "Maddison", "Bowen", "Watkins", "Grealish", "Rashford", "Sterling", "Henderson"];
 
 const TRAITS = [
   "⚡ 邊路快馬 (突破速度加成)",
@@ -32,26 +53,52 @@ const OPPONENTS_DATA = [
   { id: 4, name: "車路士藍獅", badge: "🦁", color: "#2563eb", style: "高位身體對抗", stadium: "史丹福橋堡壘", desc: "防守體系極其硬朗，擅長角球與高空轟炸。", squad: [] },
   { id: 5, name: "紐卡素喜鵲", badge: "⚫⚪", color: "#94a3b8", style: "強硬邊路突破", stadium: "聖占士公園", desc: "陣容體能充沛，中後場攔截凶狠快捷。", squad: [] },
   { id: 6, name: "熱刺白百合", badge: "⚪", color: "#e2e8f0", style: "高位快速轉換", stadium: "托定咸巨蛋", desc: "擅長在攻防轉移瞬間製造致命單刀。", squad: [] },
-  { id: 7, name: "阿士東維拉", badge: "🟣", color: "#c084fc", style: "嚴密越位陷阱", stadium: "維拉公園球場", desc: "整體防線高度緊湊，極難被直接撕破。", squad: [] }
+  { id: 7, name: "阿士東維拉", badge: "🟣", color: "#c084fc", style: "嚴密越位陷阱", stadium: "維拉公園球場", desc: "整體防線高度緊湊，極難被直接撕破。", squad: [] },
+  { id: 8, name: "曼聯紅魔", badge: "👹", color: "#ef4444", style: "快速防守反擊", stadium: "夢劇院球場", desc: "具有深厚的紅魔傳統，以永不言敗與快攻突襲聞名。", squad: [] },
+  { id: 9, name: "韋斯咸鐵鎚", badge: "⚒️", color: "#800020", style: "鐵血重裝大巴", stadium: "倫敦碗大球場", desc: "身體對抗能力極強，擅長高空轟炸與定位球防守。", squad: [] },
+  { id: 10, name: "白禮頓海鷗", badge: "🐦", color: "#0057b8", style: "精緻後場推進", stadium: "運通社區球場", desc: "善於利用小範圍傳切擺脫壓迫，培養出許多新星。", squad: [] },
+  { id: 11, name: "狼隊黑狼", badge: "🐺", color: "#fdb913", style: "防守反擊邊路", stadium: "莫利紐克斯", desc: "打法極其強悍，擅長邊路反擊與強硬的中場搶斷。", squad: [] },
+  { id: 12, name: "水晶宮老鷹", badge: "🦅", color: "#1b458f", style: "個人天賦反擊", stadium: "塞爾赫斯特公園", desc: "陣中擁有多位邊路突破好手，反擊速度極快。", squad: [] },
+  { id: 13, name: "愛華頓太妃", badge: "🍬", color: "#00008b", style: "高位身體壓迫", stadium: "古迪遜公園", desc: "歷史悠久的球隊，以永不言退的拼勁和強硬防守著稱。", squad: [] },
+  { id: 14, name: "富咸農莊", badge: "🏡", color: "#ffffff", style: "邊路傳中搶點", stadium: "克拉文農場", desc: "擅長在邊路製造人數優勢，通過精準傳中尋求機會。", squad: [] },
+  { id: 15, name: "般尼茅夫櫻桃", badge: "🍒", color: "#b50e12", style: "高位快節奏壓迫", stadium: "活力球場", desc: "陣容拼搏精神十足，主場擅長打出瘋狂對攻戰。", squad: [] },
+  { id: 16, name: "賓福特蜜蜂", badge: "🐝", color: "#e30613", style: "手球流定位球", stadium: "格里芬社區球場", desc: "定位球配合極具創意，戰術靈活且侵略性高。", squad: [] },
+  { id: 17, name: "森林綠樹", badge: "🌲", color: "#dd0000", style: "快速低平反擊", stadium: "城市球場", desc: "善於深蹲防守，在對手立造防守體系。", squad: [] },
+  { id: 18, name: "李斯特狐狸", badge: "🦊", color: "#003090", style: "中場硬實力滲透", stadium: "皇權球場", desc: "曾在英超締造藍狐奇蹟，擅長高效率 of 攻防轉換。", squad: [] },
+  { id: 19, name: "葉士域治拖拉機", badge: "🚜", color: "#0000ff", style: "全員跑動高壓", stadium: "波特曼路球場", desc: "新晉升的升班馬，體能充沛且踢法極具侵略性。", squad: [] }
 ];
 
 let gameState = {
   custom: { country: "英格蘭", league: "超級冠軍聯賽", club: "維多利亞皇家 FC", badge: "🦁" },
   cash: 300000,
   reputation: 1200,
+  scoutTokens: 3, // 開局贈送 3 枚球探勳章體驗！
   currentRound: 1,
-  totalRounds: 14,
+  totalRounds: 19,
   currentYear: 2026,
-  squad: [],          // 一隊名冊
-  reserves: [],       // 預備隊陣容
-  youthAcademy: [],   // 青訓營在校學徒
-  freeAgents: [],     // 自由身球員庫
+  squad: [],
+  reserves: [],
+  youthAcademy: [],
+  freeAgents: [],
   schedule: [],
   leagueTable: [],
+  pricingMode: "normal", // normal vs high (建議 1)
+  leakageWeeks: 0,       // 漏水突發事件倒數週數
+  commercial: [ // 建議 4: 商業版圖
+    { id: "megastore", name: "官方旗艦店 (Club Megastore)", level: 0, cost: 20000, desc: "建造並升級旗艦官方商店。每週收入與「球迷聲望」直接掛鈎（聲望x4x等級，最高$50,000）。" },
+    { id: "foodcourt", name: "餐飲美食廣場 (Food Court)", level: 0, cost: 15000, desc: "在球場旁投資餐飲、熱狗攤。每週被動收入與「球場容量等級（主場設施等級）」掛鈎（主場等級x$4,000x等級）。" },
+    { id: "museum", name: "俱樂部歷史博物館 (Club Museum)", level: 0, cost: 25000, desc: "投資球會博物館。不直接增加資金，但會將長期榮譽轉化為每週球迷聲望穩定增長（每週聲望 +100x等級）。" }
+  ],
+  staff: [], // 目前已僱用教練
+  staffMarket: [ // 建議 3: 招聘市場
+    { id: "staff_def", name: "防守教頭 (Defender Coach)", role: "coach", star: 3, wage: 3000, desc: "專注後防線打磨。每週所有後衛防守屬性成長額外 +15%。" },
+    { id: "staff_youth", name: "青訓總監 (Youth Scout Director)", role: "youth", star: 4, wage: 4000, desc: "提升青訓初始天賦。每年 10 月新產出青訓生 OVR 初始值額外 +4。" },
+    { id: "staff_pr", name: "公關經理 (PR Manager)", role: "pr", star: 3, wage: 3500, desc: "優化球會與贊助商關係。每週門票與合約贊助收入額外 +15%。" }
+  ],
   facilities: [
-    { id: "stadium", name: "球隊主場擴建", level: 1, maxLevel: 5, cost: 25000, desc: "擴大球場容量，每場主場聯賽可額外賺取門票收入 +$6,000。" },
-    { id: "training", name: "頂級訓練中心", level: 1, maxLevel: 5, cost: 20000, desc: "現代化器械，所有球員訓練與比賽成長幅度 +20%。" },
-    { id: "medical", name: "水療醫療中心", level: 1, maxLevel: 5, cost: 18000, desc: "降低全隊水療費用，並減少比賽體能消耗。" },
+    { id: "stadium", name: "球隊主場擴建", level: 1, maxLevel: 5, cost: 25000, desc: "擴大球場容量，每場主場聯賽可額外賺取門票收入 +$6,000。Lv.3 解鎖「票價定價權」" },
+    { id: "training", name: "頂級訓練中心", level: 1, maxLevel: 5, cost: 20000, desc: "現代化器械，所有球員訓練與比賽成長 +20%。Lv.3 解鎖「位置專項加練」，Lv.5 解鎖「特技覺醒」機率+5%" },
+    { id: "medical", name: "水療醫療中心", level: 1, maxLevel: 5, cost: 18000, desc: "降低全隊水療費用，並減少比賽體能消耗。Lv.3 解鎖「傷病康復診所」可花錢瞬間恢復球員體力" },
     { id: "sponsor", name: "商業合約夥伴", level: 1, maxLevel: 5, cost: 15000, desc: "簽署每週被動贊助，每週額外發放 +$4,000 球會資金。" }
   ],
   youthFacilities: [
@@ -59,8 +106,19 @@ let gameState = {
     { id: "youth_coaching", name: "梯隊教練組 (Youth Coaching)", level: 1, maxLevel: 5, cost: 10000, weeklyExpense: 1200, desc: "頂級青訓教頭駐場，提高新入學小將的初始即戰力屬性 (OVR +3~+5)。" },
     { id: "youth_medical", name: "青年發育醫療 (Development Center)", level: 1, maxLevel: 5, cost: 8000, weeklyExpense: 800, desc: "保障小將骨骼肌肉科學發育，顯著降低青年時期傷病並加速心智成熟。" }
   ],
-  transferMarket: []
+  transferMarket: [],
+  transferHistory: [],
+  // 任務中心系統數據庫
+  tasks: [
+    { id: "first_win", type: "weekly", title: "旗開得勝", desc: "在聯賽正式比賽中取得勝仗", progress: 0, target: 1, rewardTokens: 1, rewardCash: 8000, claimed: false },
+    { id: "clean_sheet", type: "weekly", title: "鋼鐵防線", desc: "在聯賽中完成零封（失球為 0）", progress: 0, target: 1, rewardTokens: 1, rewardCash: 5000, claimed: false },
+    { id: "field_youth", type: "weekly", title: "提拔青年軍", desc: "派出至少 1 名青訓學徒或預備隊小將正選出賽", progress: 0, target: 1, rewardTokens: 1, rewardCash: 6000, claimed: false },
+    { id: "win_streak", type: "milestone", title: "連戰連勝", desc: "累計贏得 3 場聯賽勝仗", progress: 0, target: 3, rewardTokens: 2, rewardCash: 15000, claimed: false },
+    { id: "scout_sign", type: "milestone", title: "伯樂識千里馬", desc: "透過球探網絡成功簽約加盟 1 名潛力新星", progress: 0, target: 1, rewardTokens: 2, rewardCash: 10000, claimed: false },
+    { id: "top_four", type: "milestone", title: "洲際盃席位", desc: "在聯賽積分榜挺進前四名", progress: 0, target: 1, rewardTokens: 5, rewardCash: 50000, claimed: false }
+  ]
 };
+
 
 /* =========================================================================
    2. 戰術陣型佈局與 2D 卡通風格頭像生成 (依國籍與年齡調配)
@@ -251,7 +309,6 @@ function createSinglePlayer(broadPos, minOvr, maxOvr, minPot, customNumber = nul
     ownerClub: isFreeAgent ? "自由身" : (clubOwner || gameState.custom.club),
     isFreeAgent: isFreeAgent,
     isYouth: age <= 17,
-    // 自家一隊、預備隊、青訓學徒及自由身球員預設為 100% 完全探明，絕不顯示 ??
     scouted: clubOwner === null || clubOwner === gameState.custom.club || isFreeAgent
   };
 }
@@ -280,10 +337,12 @@ function initGameData() {
   document.getElementById("display-league-tag").innerText = `${gameState.custom.country} · ${gameState.custom.league}`;
   document.getElementById("league-table-title").innerText = `${gameState.custom.league} 即時積分榜`;
 
+  initMilestoneAndDailyTasks(); // <--- Initialize 100 Milestones and Daily Tasks dynamically!
+
   generateStandardSquad();
   generateOpponentsSquads();
   generateInitialFreeAgents();
-  generateYouthIntake(false); // 準備第一批青訓學徒
+  generateYouthIntake(false);
   generateSeasonSchedule();
   initLeagueTable();
   renderOpponentsTab();
@@ -313,10 +372,42 @@ function generateStandardSquad() {
 function generateOpponentsSquads() {
   OPPONENTS_DATA.forEach(opp => {
     opp.squad = [];
-    opp.squad.push(createSinglePlayer("GK", 72, 84, 82, 1, opp.name));
-    for (let i = 0; i < 4; i++) opp.squad.push(createSinglePlayer("DF", 70, 83, 85, i + 2, opp.name));
-    for (let i = 0; i < 4; i++) opp.squad.push(createSinglePlayer("MF", 72, 85, 88, i + 6, opp.name));
-    for (let i = 0; i < 3; i++) opp.squad.push(createSinglePlayer("FW", 73, 86, 89, i + 10, opp.name));
+
+    // GK (2 total: 1 starter, 1 sub)
+    const gk1 = createSinglePlayer("GK", 72, 84, 82, 1, opp.name);
+    gk1.isStarter = true; gk1.starter = true;
+    opp.squad.push(gk1);
+    opp.squad.push(createSinglePlayer("GK", 62, 72, 74, 12, opp.name));
+
+    // DF (7 total: 4 starters, 3 subs)
+    for (let i = 0; i < 4; i++) {
+      const p = createSinglePlayer("DF", 70, 83, 85, i + 2, opp.name);
+      p.isStarter = true; p.starter = true;
+      opp.squad.push(p);
+    }
+    for (let i = 0; i < 3; i++) {
+      opp.squad.push(createSinglePlayer("DF", 60, 72, 75, i + 13, opp.name));
+    }
+
+    // MF (7 total: 4 starters, 3 subs)
+    for (let i = 0; i < 4; i++) {
+      const p = createSinglePlayer("MF", 72, 85, 88, i + 6, opp.name);
+      p.isStarter = true; p.starter = true;
+      opp.squad.push(p);
+    }
+    for (let i = 0; i < 3; i++) {
+      opp.squad.push(createSinglePlayer("MF", 62, 74, 78, i + 16, opp.name));
+    }
+
+    // FW (4 total: 2 starters, 2 subs)
+    for (let i = 0; i < 2; i++) {
+      const p = createSinglePlayer("FW", 73, 86, 89, i + 10, opp.name);
+      p.isStarter = true; p.starter = true;
+      opp.squad.push(p);
+    }
+    for (let i = 0; i < 2; i++) {
+      opp.squad.push(createSinglePlayer("FW", 63, 75, 80, i + 18, opp.name));
+    }
   });
 }
 
@@ -340,7 +431,7 @@ function renderYouthTab() {
 
 function renderYouthFacilities() {
   const container = document.getElementById("youth-facilities-container");
-  if (!container) return;
+  if (!container || !gameState.youthFacilities) return;
 
   container.innerHTML = gameState.youthFacilities.map(f => `
     <div style="background: rgba(255,255,255,0.03); border: 1px solid var(--border-glass); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; justify-content: space-between;">
@@ -449,7 +540,7 @@ function renderYouthAndReservesLists() {
   }
 }
 
-// 每年 10 月自動引進新一批青年球員 (受設施等級增益)
+
 function generateYouthIntake(showModal = true) {
   const scoutLvl = (gameState.youthFacilities.find(f => f.id === "youth_scout") || { level: 1 }).level;
   const coachLvl = (gameState.youthFacilities.find(f => f.id === "youth_coaching") || { level: 1 }).level;
@@ -457,16 +548,23 @@ function generateYouthIntake(showModal = true) {
   const newIntake = [];
   const positions = ["GK", "DF", "MF", "FW"];
 
+  // 建議 3: 青訓總監 (Youth Scout Director)
+  const scoutDirector = gameState.staff.find(s => s.id === "staff_youth");
+  let directorBonus = 0;
+  if (scoutDirector) {
+    directorBonus = 4; // 青訓總監星級加成
+  }
+
   for (let i = 0; i < 3; i++) {
     const pos = positions[randomInt(0, positions.length - 1)];
-    const minOvr = 58 + (coachLvl - 1) * 3;
-    const maxOvr = 67 + (coachLvl - 1) * 3;
-    const minPot = 80 + (scoutLvl - 1) * 3; // 最高等級保底潛力 92+
+    const minOvr = 58 + (coachLvl - 1) * 3 + directorBonus;
+    const maxOvr = 67 + (coachLvl - 1) * 3 + directorBonus;
+    const minPot = 80 + (scoutLvl - 1) * 3;
 
     const youth = createSinglePlayer(pos, minOvr, maxOvr, minPot, randomInt(35, 60), gameState.custom.club, randomInt(15, 17));
     youth.isYouth = true;
     youth.squadRole = "青訓學徒";
-    youth.scouted = true; // 自家青訓絕對探明
+    youth.scouted = true;
     newIntake.push(youth);
   }
 
@@ -479,8 +577,8 @@ function generateYouthIntake(showModal = true) {
         <div style="display: flex; align-items: center; gap: 8px;">
           <span class="pitch-role-badge" style="position: static; font-size: 10px;">${y.detailPos}</span>
           <div>
-            <div style="font-weight: bold; color: #fff;">${y.name} (${y.age}歲)</div>
-            <div style="font-size: 11px; color: var(--text-muted);">評分: <b style="color: var(--accent-gold);">${y.ovr}</b> / 潛力天賦: <b style="color: var(--accent-green);">${y.pot}</b></div>
+            <div style="font-weight: bold; color: #fff;">\${y.name} (\${y.age}歲)</div>
+            <div style="font-size: 11px; color: var(--text-muted);">評分: <b style="color: var(--accent-gold);">\${y.ovr}</b> / 潛力天賦: <b style="color: var(--accent-green);">\${y.pot}</b></div>
           </div>
         </div>
         <button class="btn btn-primary" style="font-size: 11px; padding: 6px 10px;" onclick="signYouthToProfessional('${y.id}')">
@@ -510,7 +608,6 @@ function generateYouthIntake(showModal = true) {
   }
 }
 
-// 專項自費特招學徒
 function scoutSpecialYouthTalent() {
   const cost = 15000;
   if (gameState.cash < cost) {
@@ -536,7 +633,6 @@ function scoutSpecialYouthTalent() {
   openPlayerModal(youth.id);
 }
 
-// 簽訂職業合約：由青訓學徒升上預備隊
 function signYouthToProfessional(youthId) {
   const idx = gameState.youthAcademy.findIndex(y => y.id === youthId);
   if (idx === -1) return;
@@ -558,7 +654,6 @@ function signYouthToProfessional(youthId) {
   showToast(`✍️ ${p.name} 晉升至預備隊！`);
 }
 
-// 預備隊晉升至一隊
 function promoteReserveToFirstTeam(playerId) {
   const idx = gameState.reserves.findIndex(p => p.id === playerId);
   if (idx === -1) return;
@@ -577,7 +672,6 @@ function promoteReserveToFirstTeam(playerId) {
   showToast(`🚀 ${p.name} 已正式調升至一線主力隊伍！`);
 }
 
-// 一隊下放至預備隊
 function demoteFirstTeamToReserves(playerId) {
   if (gameState.squad.length <= 11) {
     showToast("⚠️ 一隊名冊至少需保留 11 人！無法繼續下放。");
@@ -606,11 +700,10 @@ function demoteFirstTeamToReserves(playerId) {
    ========================================================================= */
 
 function simulateReservesWeeklyMatch() {
-  if (!gameState.reserves || gameState.reserves.length === 0) return null;
+  if (!gameState || !gameState.reserves || gameState.reserves.length === 0) return null;
 
   const coachLvl = (gameState.youthFacilities.find(f => f.id === "youth_coaching") || { level: 1 }).level;
   const devLvl = (gameState.youthFacilities.find(f => f.id === "youth_medical") || { level: 1 }).level;
-  const growthBoost = 1 + (coachLvl - 1) * 0.25;
 
   const myGoals = randomInt(1, 4);
   const oppGoals = randomInt(0, 3);
@@ -618,13 +711,10 @@ function simulateReservesWeeklyMatch() {
   let growthLog = [];
 
   gameState.reserves.forEach(p => {
-    // 預備隊聯賽體能正常消耗
     const fatigueReduction = (devLvl - 1) * 2;
     p.energy = Math.max(15, (p.energy || 100) - Math.max(10, randomInt(14, 22) - fatigueReduction));
 
-    // 以賽代練屬性增長判定
     if (p.ovr < p.pot) {
-      // 年輕小將在預備隊每週有 70% 機率獲得屬性微升
       if (Math.random() < 0.70) {
         const gain = Math.random() < 0.35 ? 2 : 1;
         if (p.pos === "FW" || p.focus === "attack") {
@@ -654,23 +744,16 @@ function simulateReservesWeeklyMatch() {
 function getAllGlobalPlayers() {
   let all = [];
 
-  // 我方一隊
   gameState.squad.forEach(p => all.push({ ...p, category: "MY_SQUAD" }));
-
-  // 我方預備隊
   gameState.reserves.forEach(p => all.push({ ...p, category: "MY_RESERVES", ownerClub: `${gameState.custom.club} (預備隊)` }));
 
-  // 對手球員
   OPPONENTS_DATA.forEach(opp => {
     if (opp.squad) {
       opp.squad.forEach(p => all.push({ ...p, category: "OPPONENT", ownerClub: opp.name }));
     }
   });
 
-  // 自由身球員
   gameState.freeAgents.forEach(p => all.push({ ...p, category: "FREE_AGENT", ownerClub: "自由身 (無合約)" }));
-
-  // 自家青訓學徒
   gameState.youthAcademy.forEach(p => all.push({ ...p, category: "YOUTH", ownerClub: "青訓學院學徒" }));
 
   return all;
@@ -718,6 +801,7 @@ function renderGlobalMarket() {
     const isRes = p.category === "MY_RESERVES";
     const isYouth = p.category === "YOUTH";
     const valFormatted = p.marketValue ? (p.marketValue >= 100000000 ? (p.marketValue / 100000000).toFixed(2) + " 億" : (p.marketValue / 10000).toFixed(0) + " 萬") : "50 萬";
+    const potDisplay = isScouted ? (isMy || isRes || isYouth ? p.pot : `${Math.max(p.ovr, p.pot - 3)} ~ ${Math.min(99, p.pot + 3)}`) : "??";
 
     let badgeText = p.ownerClub;
     let badgeColor = "#3b82f6";
@@ -741,7 +825,7 @@ function renderGlobalMarket() {
             <div style="flex: 1; overflow: hidden;">
               <div style="font-weight: 700; color: #fff; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${p.name}</div>
               <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">
-                評分: <b style="color: var(--accent-gold); font-size: 13px;">${isScouted ? p.ovr : '??'}</b> / 潛力: <b>${isScouted ? p.pot : '??'}</b>
+                評分: <b style="color: var(--accent-gold); font-size: 13px;">${isScouted ? p.ovr : '??'}</b> / 潛力: <b>${potDisplay}</b>
               </div>
             </div>
           </div>
@@ -756,27 +840,86 @@ function renderGlobalMarket() {
   }).join("");
 }
 
+
 function inquirePlayerTransferStance(playerId) {
   const res = findPlayerGlobally(playerId);
   if (!res) return;
   const p = res.player;
 
-  if (res.isMySquad || res.isReserves) {
-    alert(`ℹ️ 【隊員意向】\n${p.name} 表示：「領隊，我隨時為球會出戰，努力爭取一線隊正選席位！」`);
-    return;
-  }
+  const modal = document.getElementById("player-modal");
+  const body = document.getElementById("modal-player-body");
+  const title = document.getElementById("modal-player-title");
+  if (!modal || !body) return;
+
+  if (title) title.innerText = "💬 轉會意願官方商談";
 
   const reqReputation = p.ovr * 18;
   const isWilling = gameState.reputation >= reqReputation;
   const isFree = p.isFreeAgent || p.ownerClub === "自由身";
 
-  if (isFree) {
-    alert(`💬 【經理人回覆】\n${p.name} 的經理人回覆：「球員身為自由身，隨時準備簽署職業合約加盟貴會！」`);
+  let stanceTitle = "💬 【轉會意向官方回覆】";
+  let stanceText = "";
+  let borderCol = "var(--accent-gold)";
+  let bgCol = "rgba(255, 209, 92, 0.08)";
+
+  if (res.isMySquad || res.isReserves) {
+    stanceTitle = "🦁 【球員內部表態】";
+    stanceText = `「領隊，我隨時為球會傾盡全力！能為 ${gameState.custom.club} 出戰是我的榮幸，我會努力在訓練中向你證明我有實力爭取一線隊主力席位！」`;
+    borderCol = "var(--accent-green)";
+    bgCol = "rgba(0, 230, 118, 0.08)";
+  } else if (isFree) {
+    stanceTitle = "🟢 【自由身加盟意向】";
+    stanceText = `「球員目前是自由身（無約在身），我們隨時準備簽署職業合約加盟！只要貴會提供一份合理的週薪，我的委託人 <b>${p.name}</b> 很樂意立刻前來報到！」`;
+    borderCol = "var(--accent-green)";
+    bgCol = "rgba(0, 230, 118, 0.08)";
   } else if (isWilling) {
-    alert(`💬 【轉會意願回覆】\n${p.name} 透過經理人表示：\n「我非常渴望加盟貴會，只要兩間球會談妥轉會費，我對加盟持完全開放態度！」`);
+    stanceTitle = "🤝 【轉會意願回覆】";
+    stanceText = `「我非常渴望加盟貴會！我的委託人 <b>${p.name}</b> 認爲貴會擁有極佳的發展前景。只要兩間球會能就轉會費達成協議，我對加盟持完全開放的態度！」`;
+    borderCol = "var(--accent-blue)";
+    bgCol = "rgba(0, 176, 255, 0.08)";
   } else {
-    alert(`💬 【轉會意願回覆】\n${p.name} 的代表禮貌回絕：\n「球員在目前球會過得很開心，認為貴會目前聲望尚未符合其生涯規劃，暫無加盟意願。」`);
+    stanceTitle = "❌ 【禮貌性謝絕回覆】";
+    stanceText = `「球員目前在所屬球會過得很開心。實話實說，我的委託人 <b>${p.name}</b> 認為貴會目前在聯賽的聲望與球迷基礎尚未達到其生涯規劃的期待，暫時沒有意願加盟。」`;
+    borderCol = "var(--accent-red)";
+    bgCol = "rgba(255, 82, 82, 0.08)";
   }
+
+  const photo = getPlayerAvatarSrc(p);
+
+  body.innerHTML = `
+    <div style="padding: 16px; max-width: 580px; margin: 0 auto;">
+      <div style="display: flex; align-items: center; gap: 14px; background: rgba(15, 23, 42, 0.85); border: 1px solid var(--border-glass); border-radius: 12px; padding: 14px; margin-bottom: 14px;">
+        <div style="width: 56px; height: 56px; border-radius: 50%; overflow: hidden; border: 2px solid ${borderCol}; flex-shrink: 0; background: #111;">
+          <img src="${photo}" alt="" style="width: 100%; height: 100%; object-fit: cover;" />
+        </div>
+        <div style="flex: 1;">
+          <div style="display: flex; align-items: center; gap: 8px;">
+            <h2 style="margin: 0; font-size: 17px; color: #fff;">${p.name}</h2>
+            <span class="pitch-role-badge" style="position: static; font-size: 10px;">${p.detailPos || p.pos}</span>
+            <span style="font-size: 11px; color: var(--text-muted);">${p.age} 歲</span>
+          </div>
+          <div style="font-size: 12px; color: var(--text-muted); margin-top: 3px;">
+            所屬球會：<b>${p.ownerClub || "自由身"}</b> · 評分：<b>OVR ${p.ovr}</b>
+          </div>
+        </div>
+      </div>
+
+      <div style="background: ${bgCol}; border-left: 4px solid ${borderCol}; border-radius: 8px; padding: 14px; margin-bottom: 20px;">
+        <div style="font-size: 12px; font-weight: bold; color: ${borderCol}; margin-bottom: 6px;">${stanceTitle}</div>
+        <div style="font-size: 13px; color: #f1f5f9; line-height: 1.5; font-style: italic;">
+          ${stanceText}
+        </div>
+      </div>
+
+      <div style="display: flex; gap: 10px;">
+        <button class="btn btn-secondary" style="width: 100%; padding: 10px;" onclick="openPlayerModal('${p.id}')">
+          ⬅ 返回球員詳細檔案
+        </button>
+      </div>
+    </div>
+  `;
+
+  modal.style.display = "flex";
 }
 
 function signFreeAgent(playerId) {
@@ -835,21 +978,61 @@ function findPlayerGlobally(playerId) {
   let fa = gameState.freeAgents.find(x => x.id === playerId);
   if (fa) return { player: fa, isMySquad: false, isFreeAgent: true };
 
+  // 支援正在等待簽約的球探發掘候選人
+  if (typeof currentScoutedCandidate !== "undefined" && currentScoutedCandidate && currentScoutedCandidate.id === playerId) {
+    return { player: currentScoutedCandidate, isMySquad: false, isScoutedCandidate: true };
+  }
+
   return null;
 }
 
+// 屬性三色分級：0-10 橙底、11-15 藍底、16-20 綠底
 function fmtAttrBadge(val, isScouted = true) {
   if (!isScouted) {
     return `<span style="display: inline-block; width: 22px; text-align: center; font-weight: 800; font-size: 11px; padding: 1px 0; border-radius: 4px; background: rgba(255,255,255,0.06); color: #64748b;">??</span>`;
   }
-  let bg = "rgba(255,255,255,0.06)";
-  let color = "#cbd5e1";
-  if (val >= 15) { bg = "#22c55e"; color = "#000"; }
-  else if (val >= 12) { bg = "#2563eb"; color = "#fff"; }
-  else if (val >= 8) { bg = "#f59e0b"; color = "#000"; }
+
+  let bg = "#f97316"; // 0 - 10: 橙色底
+  let color = "#000";
+
+  if (val >= 16) {
+    bg = "#16a34a";   // 16 - 20: 綠色底
+    color = "#fff";
+  } else if (val >= 11) {
+    bg = "#2563eb";   // 11 - 15: 藍色底
+    color = "#fff";
+  } else {
+    bg = "#f97316";   // 0 - 10: 橙色底
+    color = "#000";
+  }
 
   return `<span style="display: inline-block; width: 22px; text-align: center; font-weight: 800; font-size: 11px; padding: 1px 0; border-radius: 4px; background: ${bg}; color: ${color};">${val}</span>`;
 }
+
+
+// 屬性三色分級：0-10 橙底、11-15 藍底、16-20 綠底
+function fmtAttrBadge(val, isScouted = true) {
+  if (!isScouted) {
+    return `<span style="display: inline-block; width: 22px; text-align: center; font-weight: 800; font-size: 11px; padding: 1px 0; border-radius: 4px; background: rgba(255,255,255,0.06); color: #64748b;">??</span>`;
+  }
+
+  let bg = "#f97316"; // 0 - 10: 橙色底
+  let color = "#000";
+
+  if (val >= 16) {
+    bg = "#16a34a";   // 16 - 20: 綠色底
+    color = "#fff";
+  } else if (val >= 11) {
+    bg = "#2563eb";   // 11 - 15: 藍色底
+    color = "#fff";
+  } else {
+    bg = "#f97316";   // 0 - 10: 橙色底
+    color = "#000";
+  }
+
+  return `<span style="display: inline-block; width: 22px; text-align: center; font-weight: 800; font-size: 11px; padding: 1px 0; border-radius: 4px; background: ${bg}; color: ${color};">${val}</span>`;
+}
+
 
 function openPlayerModal(playerId) {
   const res = findPlayerGlobally(playerId);
@@ -860,9 +1043,9 @@ function openPlayerModal(playerId) {
   const isReserves = res.isReserves;
   const isYouth = res.isYouth;
   const isFreeAgent = res.isFreeAgent || p.isFreeAgent;
+  const isScoutedCandidate = res.isScoutedCandidate;
 
-  // 自家球員、預備隊、青訓學徒及自由身一律視為已探明
-  const isScouted = (isMySquad || isReserves || isYouth || isFreeAgent) ? true : (p.scouted !== false);
+  const isScouted = (isMySquad || isReserves || isYouth || isFreeAgent || isScoutedCandidate) ? true : (p.scouted !== false);
 
   const modal = document.getElementById("player-modal");
   const body = document.getElementById("modal-player-body");
@@ -885,6 +1068,17 @@ function openPlayerModal(playerId) {
     patienceHtml = `<span style="font-size: 11px; color: ${p.contractLocked ? 'var(--accent-red)' : 'var(--accent-green)'};">談判耐性：${hearts}</span>`;
   }
 
+  let potDisplay = isScouted ? (typeof getDisplayPotential === "function" ? getDisplayPotential(p, isMySquad || isReserves || isYouth || isScoutedCandidate) : p.pot) : '??';
+
+  // 掛牌狀態頂部抬頭膠囊標籤
+  let listingBadgesHtml = "";
+  if (p.isTransferListed) {
+    listingBadgesHtml += `<span style="font-size: 10px; font-weight: 800; background: rgba(249, 115, 22, 0.2); color: #f97316; border: 1px solid #f97316; padding: 2px 6px; border-radius: 4px;">🏷️ 掛牌出售中</span> `;
+  }
+  if (p.isLoanListed) {
+    listingBadgesHtml += `<span style="font-size: 10px; font-weight: 800; background: rgba(14, 165, 233, 0.2); color: #38bdf8; border: 1px solid #38bdf8; padding: 2px 6px; border-radius: 4px;">✈️ 掛牌出租中</span> `;
+  }
+
   body.innerHTML = `
     <div style="padding: 16px; max-height: 85vh; overflow-y: auto;">
       <div style="background: rgba(15, 23, 42, 0.85); border: 1px solid var(--border-glass); border-radius: 12px; padding: 14px; margin-bottom: 14px;">
@@ -895,9 +1089,10 @@ function openPlayerModal(playerId) {
           </div>
 
           <div style="flex: 1; min-width: 180px;">
-            <div style="display: flex; align-items: center; gap: 8px;">
+            <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap;">
               <h2 style="margin: 0; font-size: 18px; color: #fff;">${p.number || 14}. ${p.name}</h2>
               <span class="pitch-role-badge" style="position: static; font-size: 10px;">${p.detailPos || p.pos}</span>
+              ${listingBadgesHtml}
             </div>
             <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">
               ${p.age} 歲 · 所屬：<b>${p.ownerClub || gameState.custom.club}</b> · ${p.nationality}
@@ -918,19 +1113,19 @@ function openPlayerModal(playerId) {
             </div>
             <div style="text-align: center;">
               <div style="font-size: 10px; color: var(--text-muted);">合約狀態</div>
-              <div style="font-size: 11px; font-weight: 700; color: #cbd5e1;">${p.contractExpiry}</div>
+              <div style="font-size: 11px; font-weight: 700; color: #cbd5e1;">${p.contractExpiry || '合約有效'}</div>
             </div>
           </div>
         </div>
 
         <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px; padding-top: 8px; border-top: 1px solid rgba(255,255,255,0.06); font-size: 11px;">
-          <span style="color: var(--text-muted);">隊中地位：<b style="color: var(--accent-green);">🟢 ${p.squadRole}</b></span>
-          <span>評分 / 潛力：<b style="color: var(--accent-gold); font-size: 13px;">${isScouted ? p.ovr : '??'}</b> / POT <b>${isScouted ? p.pot : '??'}</b></span>
+          <span style="color: var(--text-muted);">隊中地位：<b style="color: var(--accent-green);">🟢 ${p.squadRole || '常規主力'}</b></span>
+          <span>評分 / 潛力：<b style="color: var(--accent-gold); font-size: 13px;">${isScouted ? p.ovr : '??'}</b> / POT <b>${potDisplay}</b></span>
           ${patienceHtml}
         </div>
       </div>
 
-      <!-- FM 三維 20 點屬性表 (自家學徒完全呈現，絕不顯示 ??) -->
+      <!-- FM 三維 20 點屬性表 -->
       <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; background: rgba(0, 0, 0, 0.4); border: 1px solid var(--border-glass); border-radius: 10px; padding: 12px; margin-bottom: 14px; font-size: 12px;">
         <div>
           <div style="font-size: 11px; font-weight: 800; color: #93c5fd; margin-bottom: 6px; border-bottom: 1px solid rgba(255,255,255,0.1); padding-bottom: 4px;">🎯 技術屬性</div>
@@ -974,23 +1169,31 @@ function openPlayerModal(playerId) {
         </div>
       </div>
 
-
-   ${(isMySquad || isReserves) ? `
+      <!-- 出售與出租按鈕：支援顏色與文字動態翻轉 -->
+      ${(isMySquad || isReserves) ? `
         <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px;">
-          <button class="btn ${p.isTransferListed ? 'btn-primary' : 'btn-secondary'}" style="font-size: 11px; padding: 8px;" onclick="toggleTransferList('${p.id}')">
-            ${p.isTransferListed ? '🏷️ 已掛牌出售 (點擊撤下)' : '🏷️ 掛牌出售該球員'}
+          <button class="btn" 
+                  style="font-size: 11px; padding: 10px; font-weight: 800; transition: all 0.2s ease; ${p.isTransferListed ? 'background: linear-gradient(135deg, #f97316, #ea580c); color: #fff; box-shadow: 0 0 12px rgba(249, 115, 22, 0.4); border: 1px solid #ffedd5;' : 'background: rgba(255,255,255,0.06); color: #fff; border: 1px solid var(--border-glass);'}" 
+                  onclick="toggleTransferList('${p.id}')">
+            ${p.isTransferListed ? '🏷️ 已掛牌出售中 (點擊撤下)' : '🏷️ 掛牌出售該球員'}
           </button>
-          <button class="btn ${p.isLoanListed ? 'btn-primary' : 'btn-secondary'}" style="font-size: 11px; padding: 8px;" onclick="toggleLoanList('${p.id}')">
-            ${p.isLoanListed ? '✈️ 已掛牌外借 (點擊撤下)' : '✈️ 掛牌外借出租'}
+          <button class="btn" 
+                  style="font-size: 11px; padding: 10px; font-weight: 800; transition: all 0.2s ease; ${p.isLoanListed ? 'background: linear-gradient(135deg, #0ea5e9, #0284c7); color: #fff; box-shadow: 0 0 12px rgba(14, 165, 233, 0.4); border: 1px solid #e0f2fe;' : 'background: rgba(255,255,255,0.06); color: #fff; border: 1px solid var(--border-glass);'}" 
+                  onclick="toggleLoanList('${p.id}')">
+            ${p.isLoanListed ? '✈️ 已掛牌外借中 (點擊撤下)' : '✈️ 掛牌外借出租'}
           </button>
         </div>
       ` : ''}
- ${isMySquad ? `
+
+      ${isMySquad ? `
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
           <button class="btn btn-secondary" style="flex: 1; padding: 9px;" onclick="promptOfferContract('${p.id}')">
             📄 提出合約 (續約談判)
           </button>
           <button class="btn btn-primary" style="flex: 1;" onclick="trainPlayerModal('${p.id}')">⚡ 專項訓練</button>
+          ${(gameState.facilities.find(f => f.id === "medical").level >= 3) ? `
+            <button class="btn" style="flex: 1; background: linear-gradient(135deg, #a855f7, #7c3aed); color: #fff; border: 1px solid #d8b4fe;" onclick="healPlayerClinic('${p.id}')">🏥 傷病加急康復 ($5,000)</button>
+          ` : ''}
           <button class="btn btn-secondary" style="flex: 1;" onclick="toggleStarterModal('${p.id}')">
             ${p.isStarter ? '換為後備' : '換入正選'}
           </button>
@@ -1022,6 +1225,12 @@ function openPlayerModal(playerId) {
             ✍️ 免費簽約加盟 (Free Sign)
           </button>
         </div>
+      ` : isScoutedCandidate ? `
+        <div style="display: flex; gap: 10px;">
+          <button class="btn btn-primary" style="width: 100%; padding: 10px;" onclick="confirmSignScoutedPlayer(); closePlayerModal();">
+            ✍️ 支付簽約金 ($${(p.signingFee || p.ovr * 650).toLocaleString()}) 並簽約加盟
+          </button>
+        </div>
       ` : `
         <div style="display: flex; gap: 8px; flex-wrap: wrap;">
           <button class="btn btn-secondary" style="flex: 1; padding: 10px;" onclick="inquirePlayerTransferStance('${p.id}')">
@@ -1050,287 +1259,70 @@ function closePlayerModal() {
 }
 
 /* =========================================================================
-   掛牌出售、外借出租、買家報價與多方競投系統 (Transfer & Loan Listing)
+   掛牌出售、外借出租與多方報價管理系統 (支援兩者同時進行)
    ========================================================================= */
-
-// 1. 切換掛牌出售狀態 (完全支援同時外借)
+// 1. 切換掛牌出售狀態 (支援與外借出租同時並行，帶即時視覺刷新)
 function toggleTransferList(playerId) {
-  const p = gameState.squad.find(x => x.id === playerId) ||
-    (gameState.reserves && gameState.reserves.find(x => x.id === playerId));
-  if (!p) return;
-
-  p.isTransferListed = !p.isTransferListed;
-  if (p.isTransferListed) {
-    showToast(`🏷️ 已將 ${p.name} 列入轉會市場掛牌出售！`);
-  } else {
-    showToast(`ℹ️ 已將 ${p.name} 從出售掛牌撤下。`);
-  }
-  openPlayerModal(playerId);
-  if (typeof renderTransferHubTab === "function") renderTransferHubTab();
-}
-
-// 2. 切換外借出租狀態 (完全支援同時出售)
-function toggleLoanList(playerId) {
-  const p = gameState.squad.find(x => x.id === playerId) ||
-    (gameState.reserves && gameState.reserves.find(x => x.id === playerId));
-  if (!p) return;
-
-  p.isLoanListed = !p.isLoanListed;
-  if (p.isLoanListed) {
-    showToast(`✈️ 已將 ${p.name} 列入可外借出租名單！`);
-  } else {
-    showToast(`ℹ️ 已將 ${p.name} 從外借掛牌撤下。`);
-  }
-  openPlayerModal(playerId);
-  if (typeof renderTransferHubTab === "function") renderTransferHubTab();
-}
-
-
-// 3. 每週結算時檢測掛牌球員的市場反應與報價
-function processMarketOffersForListedPlayers() {
-  const allMyPlayers = [...gameState.squad, ...(gameState.reserves || [])];
-  const listedForSale = allMyPlayers.filter(p => p.isTransferListed);
-  const listedForLoan = allMyPlayers.filter(p => p.isLoanListed);
-
-  // 檢查出售掛牌
-  listedForSale.forEach(p => {
-    // 根據球員實力隨機判定對手球會興趣
-    const interestedClubs = OPPONENTS_DATA.filter(opp => {
-      const chance = (p.ovr / 100) * 0.65;
-      return Math.random() < chance;
-    });
-
-    if (interestedClubs.length > 1) {
-      // 多於一間球會感興趣 -> 觸發競投拍賣！
-      setTimeout(() => triggerBiddingWar(p, interestedClubs), 600);
-    } else if (interestedClubs.length === 1) {
-      // 單一球會感興趣 -> 正常洽談
-      setTimeout(() => triggerSingleOffer(p, interestedClubs[0]), 600);
-    }
-  });
-
-  // 檢查外借掛牌
-  listedForLoan.forEach(p => {
-    if (Math.random() < 0.55) {
-      const suitor = OPPONENTS_DATA[randomInt(0, OPPONENTS_DATA.length - 1)];
-      setTimeout(() => triggerLoanOffer(p, suitor), 800);
-    }
-  });
-}
-
-// 4. 多方球會競投拍賣處理 (Bidding War)
-function triggerBiddingWar(player, clubs) {
-  const baseVal = player.marketValue || (player.ovr * 25000);
-
-  // 計算各球會的極限出價
-  const bids = clubs.map(club => {
-    const multiplier = 1 + (Math.random() * 0.35); // 溢價 1.0x ~ 1.35x
-    const bidAmount = Math.round(baseVal * multiplier);
-    return { club: club.name, badge: club.badge, amount: bidAmount };
-  });
-
-  // 按出價由高至低排列
-  bids.sort((a, b) => b.amount - a.amount);
-  const highestBid = bids[0];
-
-  const bidRows = bids.map((b, idx) => `
-    <div style="display: flex; justify-content: space-between; align-items: center; padding: 8px 12px; background: ${idx === 0 ? 'rgba(0, 230, 118, 0.15)' : 'rgba(255,255,255,0.03)'}; border: 1px solid ${idx === 0 ? 'var(--accent-green)' : 'var(--border-glass)'}; border-radius: 8px; margin-bottom: 6px;">
-      <div>
-        <span style="font-size: 16px; margin-right: 6px;">${b.badge}</span>
-        <b style="color: ${idx === 0 ? 'var(--accent-green)' : '#fff'};">${b.club}</b>
-        ${idx === 0 ? ' <span style="font-size: 10px; color: var(--accent-gold); font-weight: bold;">(領跑最高出價)</span>' : ''}
-      </div>
-      <div style="font-weight: 800; color: var(--accent-gold); font-size: 14px;">$${b.amount.toLocaleString()}</div>
-    </div>
-  `).join("");
-
-  const modal = document.getElementById("player-modal");
-  const body = document.getElementById("modal-player-body");
-  if (!modal || !body) return;
-
-  body.innerHTML = `
-    <div style="padding: 20px;">
-      <div style="text-align: center; margin-bottom: 16px;">
-        <div style="font-size: 32px;">🔥</div>
-        <h2 style="margin: 4px 0; color: var(--accent-gold);">多方競投啟動：${player.name}</h2>
-        <p style="font-size: 12px; color: var(--text-muted);">
-          該球員掛牌後在市場引起激烈角逐！共有 ${clubs.length} 間球會提出正式競投報價，價高者得！
-        </p>
-      </div>
-
-      <div style="margin-bottom: 16px;">
-        ${bidRows}
-      </div>
-
-      <div style="display: flex; gap: 8px;">
-        <button class="btn btn-primary" style="flex: 2; padding: 12px;" onclick="acceptTransferBid('${player.id}', '${highestBid.club}', ${highestBid.amount})">
-          🤝 接受最高出價 ($${highestBid.amount.toLocaleString()}) 並賣出
-        </button>
-        <button class="btn btn-secondary" style="flex: 1;" onclick="closePlayerModal()">
-          ❌ 全部拒絕
-        </button>
-      </div>
-    </div>
-  `;
-  modal.style.display = "flex";
-}
-
-// 5. 單一買家轉會報價談判
-function triggerSingleOffer(player, suitor) {
-  const baseVal = player.marketValue || (player.ovr * 25000);
-  const offerAmount = Math.round(baseVal * (0.95 + Math.random() * 0.2));
-
-  const modal = document.getElementById("player-modal");
-  const body = document.getElementById("modal-player-body");
-  if (!modal || !body) return;
-
-  body.innerHTML = `
-    <div style="padding: 20px;">
-      <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 16px;">
-        <span style="font-size: 36px;">${suitor.badge}</span>
-        <div>
-          <h2 style="margin: 0; color: #fff;">${suitor.name} 正式發出轉會求購</h2>
-          <div style="font-size: 12px; color: var(--text-muted);">目標球員：<b>${player.name}</b> (${player.pos} · 評分 ${player.ovr})</div>
-        </div>
-      </div>
-
-      <div style="background: rgba(0,0,0,0.3); padding: 14px; border-radius: 10px; border: 1px solid var(--border-glass); margin-bottom: 16px;">
-        <div style="display: flex; justify-content: space-between; margin-bottom: 8px; font-size: 13px;">
-          <span>市場估值：</span>
-          <b>$${baseVal.toLocaleString()}</b>
-        </div>
-        <div style="display: flex; justify-content: space-between; font-size: 15px;">
-          <span style="color: var(--accent-gold); font-weight: bold;">對方提出轉會費：</span>
-          <b style="color: var(--accent-gold); font-size: 18px;">$${offerAmount.toLocaleString()}</b>
-        </div>
-      </div>
-
-      <div style="display: flex; gap: 8px;">
-        <button class="btn btn-primary" style="flex: 1;" onclick="acceptTransferBid('${player.id}', '${suitor.name}', ${offerAmount})">
-          ✅ 接受報價成交
-        </button>
-        <button class="btn btn-secondary" style="flex: 1;" onclick="counterTransferBid('${player.id}', '${suitor.name}', ${offerAmount})">
-          💬 要求還價提價
-        </button>
-        <button class="btn btn-secondary" style="flex: 1;" onclick="closePlayerModal()">
-          ❌ 果斷拒絕
-        </button>
-      </div>
-    </div>
-  `;
-  modal.style.display = "flex";
-}
-
-// 6. 外借出租求購洽談
-function triggerLoanOffer(player, suitor) {
-  const wage = player.wage || (player.ovr * 280);
-  const splitPercent = Math.random() < 0.5 ? 100 : 70; // 對方分擔比例
-
-  const modal = document.getElementById("player-modal");
-  const body = document.getElementById("modal-player-body");
-  if (!modal || !body) return;
-
-  body.innerHTML = `
-    <div style="padding: 20px;">
-      <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 16px;">
-        <span style="font-size: 36px;">${suitor.badge}</span>
-        <div>
-          <h2 style="margin: 0; color: var(--accent-blue);">租借合約邀請：${player.name}</h2>
-          <div style="font-size: 12px; color: var(--text-muted);">${suitor.name} 希望租借該球員一季以加強深度。</div>
-        </div>
-      </div>
-
-      <div style="background: rgba(0,0,0,0.3); padding: 14px; border-radius: 10px; margin-bottom: 16px; font-size: 13px;">
-        <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-          <span>租借期：</span>
-          <b>整季 (14 週)</b>
-        </div>
-        <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-          <span>球員目前週薪：</span>
-          <b>$${wage.toLocaleString()} / 週</b>
-        </div>
-        <div style="display: flex; justify-content: space-between; color: var(--accent-green);">
-          <span>對方分擔週薪比例：</span>
-          <b>${splitPercent}% (節省 $${Math.round(wage * splitPercent / 100).toLocaleString()} / 週)</b>
-        </div>
-      </div>
-
-      <div style="display: flex; gap: 8px;">
-        <button class="btn btn-primary" style="flex: 1;" onclick="acceptLoanBid('${player.id}', '${suitor.name}', ${splitPercent})">
-          ✈️ 答允外借加盟
-        </button>
-        <button class="btn btn-secondary" style="flex: 1;" onclick="closePlayerModal()">
-          ❌ 留隊拒絕租借
-        </button>
-      </div>
-    </div>
-  `;
-  modal.style.display = "flex";
-}
-
-// 7. 接受轉會出價並執行轉會手續
-function acceptTransferBid(playerId, buyerClub, amount) {
-  let squadIndex = gameState.squad.findIndex(x => x.id === playerId);
-  let player = null;
-
-  if (squadIndex !== -1) {
-    player = gameState.squad.splice(squadIndex, 1)[0];
-  } else if (gameState.reserves) {
-    let rIndex = gameState.reserves.findIndex(x => x.id === playerId);
-    if (rIndex !== -1) {
-      player = gameState.reserves.splice(rIndex, 1)[0];
-    }
-  }
-
-  if (!player) return;
-
-  // 資金到賬
-  gameState.cash += amount;
-  closePlayerModal();
-
-  // 重新渲染陣容與財務
-  if (typeof renderSquad === "function") renderSquad();
-  if (typeof renderYouthTab === "function") renderYouthTab();
-  if (typeof updateHeaderUI === "function") updateHeaderUI();
-
-  showToast(`💰 轉會手續完成！${player.name} 以 $${amount.toLocaleString()} 正式加盟 ${buyerClub}！`);
-}
-
-// 8. 要求加價還價邏輯
-function counterTransferBid(playerId, buyerClub, currentAmount) {
-  const demandStr = prompt(`當前報價為 $${currentAmount.toLocaleString()}。\n請輸入你的還價要求金額 ($)：`, Math.round(currentAmount * 1.2));
-  if (!demandStr) return;
-
-  const demand = parseInt(demandStr);
-  if (isNaN(demand) || demand <= currentAmount) {
-    showToast("⚠️ 請輸入高於原出價的合理金額！");
+  const res = findPlayerGlobally(playerId);
+  if (!res || (!res.isMySquad && !res.isReserves)) {
+    showToast("⚠️ 找不到該球員資料！");
     return;
   }
+  const p = res.player;
 
-  // 還價心理判定：若溢價不超過 25%，對方有 60% 機會接受
-  if (demand <= currentAmount * 1.25 && Math.random() < 0.6) {
-    acceptTransferBid(playerId, buyerClub, demand);
+  // 獨立翻轉出售狀態（絕不干擾 isLoanListed）
+  p.isTransferListed = !p.isTransferListed;
+
+  if (p.isTransferListed) {
+    showToast(`🏷️ 已將 ${p.name} 列入出售掛牌名單！`);
   } else {
-    showToast(`❌ ${buyerClub} 認為你的要價過高，宣告退出本次談判！`);
-    closePlayerModal();
+    showToast(`ℹ️ 已將 ${p.name} 從出售名單中撤下。`);
+  }
+
+  // 重新渲染彈窗更新按鈕顏色與文字
+  openPlayerModal(playerId);
+
+  // 同步更新下方球員名冊（即時顯示/隱藏 🏷️ 售 標籤）
+  if (typeof renderRosterAvatarGrid === "function") {
+    renderRosterAvatarGrid();
+  }
+
+  // 若轉會中心分頁存在，同步更新名冊
+  if (typeof renderTransferHubTab === "function") {
+    renderTransferHubTab();
   }
 }
 
-// 9. 接受外借合約
-function acceptLoanBid(playerId, loanClub, splitPercent) {
-  let player = gameState.squad.find(x => x.id === playerId) ||
-    (gameState.reserves && gameState.reserves.find(x => x.id === playerId));
-  if (!player) return;
+// 2. 切換外借出租狀態 (支援與出售同時並行，帶即時視覺刷新)
+function toggleLoanList(playerId) {
+  const res = findPlayerGlobally(playerId);
+  if (!res || (!res.isMySquad && !res.isReserves)) {
+    showToast("⚠️ 找不到該球員資料！");
+    return;
+  }
+  const p = res.player;
 
-  player.onLoan = true;
-  player.loanClub = loanClub;
-  player.isStarter = false;
-  player.isLoanListed = false;
+  // 獨立翻轉外借狀態（絕不干擾 isTransferListed）
+  p.isLoanListed = !p.isLoanListed;
 
-  closePlayerModal();
-  if (typeof renderSquad === "function") renderSquad();
-  if (typeof renderYouthTab === "function") renderYouthTab();
-  showToast(`✈️ ${player.name} 已正式外借加盟 ${loanClub} 練兵！`);
+  if (p.isLoanListed) {
+    showToast(`✈️ 已將 ${p.name} 列入出租外借名單！`);
+  } else {
+    showToast(`ℹ️ 已將 ${p.name} 從外借名單中撤下。`);
+  }
+
+  // 重新渲染彈窗更新按鈕顏色與文字
+  openPlayerModal(playerId);
+
+  // 同步更新下方球員名冊（即時顯示/隱藏 ✈️ 租 標籤）
+  if (typeof renderRosterAvatarGrid === "function") {
+    renderRosterAvatarGrid();
+  }
+
+  // 若轉會中心分頁存在，同步更新名冊
+  if (typeof renderTransferHubTab === "function") {
+    renderTransferHubTab();
+  }
 }
 
 
@@ -1361,7 +1353,6 @@ function promptOfferContract(playerId, statusMessage = null, messageType = "norm
 
   const photo = getPlayerAvatarSrc(p);
 
-  // 決定對話框的邊框顏色、標題與背景風格
   let dialogBorder = "var(--accent-gold)";
   let dialogBg = "rgba(0, 0, 0, 0.35)";
   let dialogHeader = "💬 球員經理人官方訴求：";
@@ -1380,14 +1371,12 @@ function promptOfferContract(playerId, statusMessage = null, messageType = "norm
     dialogHeader = "🚨 【談判徹底破裂】經理人離席聲明：";
   }
 
-  // 預設經理人台詞
   let dialogContent = statusMessage || (p.contractLocked
     ? "「由於早前的出價過低缺乏誠意，我們本賽季已徹底結束所有續約對話，請免開尊口！」"
     : `「我的委託人希望獲得一份續約至 <b>${newExpiryYear} 年</b> 的新合約。考量其在隊中的貢獻與市場行情，我們預期每週薪資至少為 <b style="color: var(--accent-gold);">$${suggestedWage.toLocaleString()}</b>。」`);
 
   body.innerHTML = `
     <div style="padding: 16px; max-width: 580px; margin: 0 auto;">
-      <!-- 球員基本合約抬頭 -->
       <div style="display: flex; align-items: center; gap: 14px; background: rgba(15, 23, 42, 0.85); border: 1px solid var(--border-glass); border-radius: 12px; padding: 14px; margin-bottom: 14px;">
         <div style="width: 56px; height: 56px; border-radius: 50%; overflow: hidden; border: 2px solid var(--accent-gold); flex-shrink: 0; background: #111;">
           <img src="${photo}" alt="" style="width: 100%; height: 100%; object-fit: cover;" />
@@ -1410,22 +1399,20 @@ function promptOfferContract(playerId, statusMessage = null, messageType = "norm
         </div>
       </div>
 
-      <!-- 經理人訴求對話框 (動態在面板內顯示回覆，絕無外部 alert 彈窗) -->
-      <div style="background: ${dialogBg}; border-left: 4px solid ${dialogBorder}; border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; transition: all 0.3s ease;">
-        <div style="font-size: 11px; font-weight: bold; color: ${dialogBorder}; margin-bottom: 4px;">${dialogHeader}</div>
+      <div style="background: \${dialogBg}; border-left: 4px solid \${dialogBorder}; border-radius: 8px; padding: 12px 14px; margin-bottom: 16px; transition: all 0.3s ease;">
+        <div style="font-size: 11px; font-weight: bold; color: \${dialogBorder}; margin-bottom: 4px;">\${dialogHeader}</div>
         <div style="font-size: 12px; color: #e2e8f0; line-height: 1.5;">
           ${dialogContent}
         </div>
       </div>
 
       ${(!p.contractLocked && messageType !== "success") ? `
-        <!-- 新合約條款擬定區 -->
         <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-glass); border-radius: 10px; padding: 14px; margin-bottom: 16px;">
           <div style="font-size: 12px; font-weight: bold; color: #fff; margin-bottom: 10px;">📋 擬定新合約條款：</div>
 
           <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 12px;">
             <div>
-              <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 4px;">提出的每週薪資 ($ / 週)：</label>
+              <label style="font-size: 11px; color: var(--text-muted); display: block; margin-bottom: 4px;">提出的每週薪資 (\$ / 週)：</label>
               <input type="number" id="contract-offer-wage" value="${suggestedWage}" style="width: 100%; background: #0f172a; border: 1px solid var(--border-glass); color: #fff; padding: 8px; border-radius: 6px; font-weight: bold; font-size: 14px;">
             </div>
             <div>
@@ -1453,7 +1440,6 @@ function promptOfferContract(playerId, statusMessage = null, messageType = "norm
   modal.style.display = "flex";
 }
 
-// 執行提交合約草案 (動態在面板中反饋結果)
 function submitContractNegotiation(playerId, suggestedWage, newExpiryYear) {
   const res = findPlayerGlobally(playerId);
   if (!res) return;
@@ -1470,8 +1456,15 @@ function submitContractNegotiation(playerId, suggestedWage, newExpiryYear) {
 
   const patience = p.contractPatience !== undefined ? p.contractPatience : 3;
 
+  // 觸發每日合約談判任務
+  if (gameState.dailyTasks) {
+    const dailyDeal = gameState.dailyTasks.find(t => t.id === "daily_deal");
+    if (dailyDeal && !dailyDeal.claimed) {
+      dailyDeal.progress = 1;
+    }
+  }
+
   if (offeredWage >= suggestedWage * 0.92) {
-    // 續約成功 -> 更新數值並在對話框中慶祝
     p.wage = offeredWage;
     p.contractExpiry = `${newExpiryYear}.06.30`;
     p.morale = "極度高昂";
@@ -1484,7 +1477,6 @@ function submitContractNegotiation(playerId, suggestedWage, newExpiryYear) {
     const successMsg = `「這是一份非常展現誠意的合約！我的委託人 <b>${p.name}</b> 欣然接納新條款。雙方已正式簽署合約至 <b>${newExpiryYear} 年</b>（每週薪資：<b style="color: var(--accent-green);">$${offeredWage.toLocaleString()}</b>）。我們期待在新賽季為球會贏得更多榮譽！」`;
     promptOfferContract(playerId, successMsg, "success");
   } else {
-    // 報價過低，耐性 -1
     p.contractPatience = Math.max(0, patience - 1);
 
     if (p.contractPatience <= 0) {
@@ -1497,16 +1489,11 @@ function submitContractNegotiation(playerId, suggestedWage, newExpiryYear) {
     } else {
       showToast(`⚠️ 報價被拒，剩餘耐性: ${p.contractPatience}`);
 
-      const rejectedMsg = `「每週 <b>$${offeredWage.toLocaleString()}</b> 的出價明顯低於我們的預期底線（預期至少 $${suggestedWage.toLocaleString()}）。委託人對此感到失望，剩餘耐性僅剩 <b>${p.contractPatience} 次機會</b>！請謹慎調高出價，否則我們將終止談判。」`;
+      const rejectedMsg = `「每週 <b>\${offeredWage.toLocaleString()}</b> 的出價明顯低於我們的預期底線（預期至少 \${suggestedWage.toLocaleString()}）。委託人對此感到失望，剩餘耐性僅剩 <b>${p.contractPatience} 次機會</b>！請謹慎調高出價，否則我們將終止談判。」`;
       promptOfferContract(playerId, rejectedMsg, "rejected");
     }
   }
 }
-
-
-/* =========================================================================
-   9. 戰術陣型板、拖曳對調與一隊名冊
-   ========================================================================= */
 
 function ensurePlayerPositions() {
   if (!gameState.squad || gameState.squad.length === 0) return;
@@ -1542,6 +1529,7 @@ function renderSquad() {
   ensurePlayerPositions();
   renderTacticalBoard();
   renderRosterAvatarGrid();
+  if (typeof saveGame === "function") saveGame();
 }
 
 function changeFormation(formKey) {
@@ -1553,7 +1541,7 @@ function changeFormation(formKey) {
 
 function renderTacticalBoard() {
   const container = document.getElementById("pitch-players-container");
-  if (!container || !gameState.squad) return;
+  if (!container || !gameState.squad || gameState.squad.length === 0) return;
 
   const slots = FORMATIONS[currentFormationKey] || FORMATIONS["4-3-3"];
   const starters = gameState.squad.filter(p => p.isStarter);
@@ -1616,14 +1604,24 @@ function renderRosterAvatarGrid() {
     const posColor = p.pos === 'GK' ? '#eab308' : p.pos === 'DF' ? '#3b82f6' : p.pos === 'MF' ? '#10b981' : '#ef4444';
     const staminaColor = stamina > 60 ? 'var(--accent-green)' : stamina > 35 ? 'var(--accent-gold)' : 'var(--accent-red)';
 
+    let listBadgeHtml = "";
+    if (p.isTransferListed) {
+      listBadgeHtml = `<span style="position: absolute; bottom: 4px; right: 4px; font-size: 9px; background: rgba(249, 115, 22, 0.95); color: #fff; padding: 1px 4px; border-radius: 3px; font-weight: bold; border: 1px solid #ffd8a8; z-index: 10;">售</span>`;
+    } else if (p.isLoanListed) {
+      listBadgeHtml = `<span style="position: absolute; bottom: 4px; right: 4px; font-size: 9px; background: rgba(14, 165, 233, 0.95); color: #fff; padding: 1px 4px; border-radius: 3px; font-weight: bold; border: 1px solid #91d5ff; z-index: 10;">租</span>`;
+    }
+
     html += `
       <div class="avatar-player-card ${p.isStarter ? 'is-starter' : ''}"
            draggable="true"
            ondragstart="handleDragStart(event, '${p.id}')"
            onclick="openPlayerModal('${p.id}')"
+           ondragover="handlePitchDragOver(event)"
+           ondragleave="handlePitchDragLeave(event)"
+           ondrop="handlePitchDrop(event, '${p.id}')"
            title="點擊檢視詳細數據、合約與訓練 · 按住可拖至球場換人"
-           style="min-width: 95px; padding: 8px 6px;">
-        <span class="card-pos-pill" style="background: ${posColor}; color: ${p.pos === 'MF' || p.pos === 'GK' ? '#000' : '#fff'};">${p.detailPos || p.pos}</span>
+           style="min-width: 95px; padding: 8px 6px; position: relative;">
+        <span class="card-pos-pill" style="background: \${posColor}; color: \${p.pos === 'MF' || p.pos === 'GK' ? '#000' : '#fff'};">${p.detailPos || p.pos}</span>
         <span class="card-status-dot ${p.isStarter ? 'active' : 'inactive'}"></span>
 
         <div class="avatar-img-box ${p.isStarter ? 'starter-border' : 'sub-border'}">
@@ -1643,6 +1641,7 @@ function renderRosterAvatarGrid() {
         <div style="margin-top: 4px; font-size: 9px; font-weight: bold; padding: 1px 6px; border-radius: 4px; ${p.isStarter ? 'background: rgba(0,230,118,0.15); color: var(--accent-green);' : 'background: rgba(255,255,255,0.06); color: var(--text-muted);'}">
           ${p.isStarter ? '正選' : '後備'}
         </div>
+        ${listBadgeHtml}
       </div>
     `;
   });
@@ -1713,7 +1712,11 @@ function handlePitchDrop(e, targetStarterId) {
         gameState.squad[idxIn] = gameState.squad[idxTar];
         gameState.squad[idxTar] = temp;
       }
-      showToast(`🔄 正選換人成功：${incomingPlayer.name} ⇄ ${targetPlayer.name}`);
+      if (!incomingPlayer.isStarter && !targetPlayer.isStarter) {
+        showToast(`🔄 後備順序對調：${incomingPlayer.name} ⇄ ${targetPlayer.name}`);
+      } else {
+        showToast(`🔄 正選換人成功：${incomingPlayer.name} ⇄ ${targetPlayer.name}`);
+      }
     }
   } else if (incomingPlayer && !targetPlayer) {
     incomingPlayer.isStarter = true;
@@ -1760,19 +1763,62 @@ function trainPlayerModal(playerId) {
 
   p.energy = Math.max(0, p.energy - 15);
   const trainingLvl = gameState.facilities.find(f => f.id === "training").level;
-  const boost = 1 + (trainingLvl - 1) * 0.2;
 
-  if (p.focus === "attack") p.att = Math.min(p.pot, p.att + Math.round(2 * boost));
-  else if (p.focus === "defense") p.def = Math.min(p.pot, p.def + Math.round(2 * boost));
+  // 建議 1: 漏水突發事件扣減訓練效率
+  let efficiency = 1.0;
+  if (gameState.leakageWeeks > 0) {
+    efficiency = 0.5;
+    showToast("⚠️ 訓練中心漏水未修復，訓練效率降低 50%！");
+  }
+
+  let boost = 1 + (trainingLvl - 1) * 0.2;
+  boost = boost * efficiency;
+
+  // 建議 2: 頂級訓練中心 Lv.3 解鎖位置專項加練
+  let focusBonus = 1.0;
+  if (trainingLvl >= 3) {
+    if ((p.pos === "FW" && p.focus === "attack") || ((p.pos === "DF" || p.pos === "GK") && p.focus === "defense")) {
+      focusBonus = 2.0; // 位置專項加練，漲點速度加倍！
+      showToast("🎯 觸發專業位置專項加練：漲點速度加倍！");
+    }
+  }
+
+  if (p.focus === "attack") p.att = Math.min(p.pot, p.att + Math.round(2 * boost * focusBonus));
+  else if (p.focus === "defense") p.def = Math.min(p.pot, p.def + Math.round(2 * boost * focusBonus));
   else {
-    p.att = Math.min(p.pot, p.att + 1);
-    p.def = Math.min(p.pot, p.def + 1);
+    p.att = Math.min(p.pot, p.att + Math.round(1 * boost));
+    p.def = Math.min(p.pot, p.def + Math.round(1 * boost));
+  }
+
+  // 建議 2: 頂級訓練中心 Lv.5 特技覺醒
+  if (trainingLvl >= 5 && p.age <= 21 && !p.hasAwakened) {
+    if (Math.random() < 0.05) {
+      p.hasAwakened = true;
+      const extraTraits = [
+        "⚡ 邊路快馬 (突破速度加成)",
+        "🎯 致命終結 (射門轉化率極高)",
+        "🛡️ 禁區鐵閘 (攔截解圍成功率高)",
+        "🫀 跑不死 (體能消耗減少 30%)",
+        "🪄 組織大腦 (傳球視野加成)"
+      ];
+      const newTrait = extraTraits[Math.floor(Math.random() * extraTraits.length)];
+      p.trait = newTrait;
+      alert(`✨ 【年輕天才特技覺醒！】\n${p.name} 在皇家科技訓練中心覺醒了隨機特技：${newTrait}！`);
+    }
   }
 
   p.ovr = Math.min(p.pot, Math.round((p.att + p.def) / 2));
   if (p.attributes) {
     p.attributes.technique = Math.min(20, p.attributes.technique + 1);
     p.attributes.stamina = Math.min(20, p.attributes.stamina + 1);
+  }
+
+  // 觸發每日特訓任務
+  if (gameState.dailyTasks) {
+    const dailyTrain = gameState.dailyTasks.find(t => t.id === "daily_train");
+    if (dailyTrain && !dailyTrain.claimed) {
+      dailyTrain.progress = 1;
+    }
   }
 
   renderSquad();
@@ -1825,7 +1871,7 @@ function autoSelectBestLineup() {
 
 function healAllSquad() {
   if (gameState.cash < 2000) {
-    showToast("⚠️ 球會資金不足以支付水療 ($2,000)！");
+    showToast("⚠️ 球會資金不足以支付水療 (\$2,000)！");
     return;
   }
   gameState.cash -= 2000;
@@ -1843,25 +1889,60 @@ function generateSeasonSchedule() {
   gameState.schedule = [];
   const baseDate = new Date(2026, 7, 15);
 
-  for (let r = 1; r <= gameState.totalRounds; r++) {
-    const opp = OPPONENTS_DATA[(r - 1) % OPPONENTS_DATA.length];
-    const isHome = r % 2 !== 0;
-    const matchDate = new Date(baseDate);
-    matchDate.setDate(baseDate.getDate() + (r - 1) * 7);
+  const teams = [{ isUser: true, name: gameState.custom.club, badge: gameState.custom.badge }];
+  OPPONENTS_DATA.forEach(opp => {
+    teams.push({ isUser: false, id: opp.id, name: opp.name, badge: opp.badge });
+  });
 
+  const numTeams = teams.length;
+  const numRounds = numTeams - 1;
+  const matchesPerRound = numTeams / 2;
+
+  const rounds = [];
+  for (let r = 0; r < numRounds; r++) {
+    rounds[r] = [];
+    for (let m = 0; m < matchesPerRound; m++) {
+      const home = (r + m) % (numTeams - 1);
+      let away = (numTeams - 1 - m + r) % (numTeams - 1);
+      if (m === 0) {
+        away = numTeams - 1;
+      }
+      rounds[r].push({ home: teams[home], away: teams[away] });
+    }
+  }
+
+  for (let r = 0; r < numRounds; r++) {
+    const roundNumber = r + 1;
+    const matchDate = new Date(baseDate);
+    matchDate.setDate(baseDate.getDate() + r * 7);
     const dateStr = `${matchDate.getFullYear()}/${String(matchDate.getMonth() + 1).padStart(2, '0')}/${String(matchDate.getDate()).padStart(2, '0')}`;
 
+    let userFixture = null;
+    let otherFixtures = [];
+
+    rounds[r].forEach(match => {
+      if (match.home.isUser || match.away.isUser) {
+        userFixture = match;
+      } else {
+        otherFixtures.push(match);
+      }
+    });
+
+    const isHome = userFixture.home.isUser;
+    const oppTeamObj = isHome ? userFixture.away : userFixture.home;
+    const opponent = OPPONENTS_DATA.find(opp => opp.id === oppTeamObj.id);
+
     gameState.schedule.push({
-      round: r,
+      round: roundNumber,
       date: dateStr,
-      opponent: opp,
+      opponent: opponent,
       isHome: isHome,
       played: false,
       homeScore: null,
-      awayScore: null
+      awayScore: null,
+      fixtures: otherFixtures
     });
   }
-  renderScheduleTimeline();
 }
 
 function renderScheduleTimeline() {
@@ -1869,29 +1950,70 @@ function renderScheduleTimeline() {
   if (!container) return;
   container.innerHTML = "";
 
+  // Apply calendar grid style dynamically
+  container.style.display = "grid";
+  container.style.gridTemplateColumns = "repeat(auto-fill, minmax(130px, 1fr))";
+  container.style.gap = "10px";
+  container.style.maxHeight = "480px";
+  container.style.overflowY = "auto";
+
   gameState.schedule.forEach(item => {
     const isCur = item.round === gameState.currentRound && !item.played;
     const div = document.createElement("div");
-    div.className = `schedule-row ${isCur ? 'current-match' : ''}`;
 
-    let scoreTxt = `<span style="color: var(--text-muted);">未開賽</span>`;
+    // Day Card styling
+    div.style.background = isCur ? "rgba(255, 209, 92, 0.08)" : "rgba(255, 255, 255, 0.02)";
+    div.style.border = isCur ? "1px solid var(--accent-gold)" : "1px solid var(--border-glass)";
+    div.style.borderRadius = "10px";
+    div.style.padding = "10px";
+    div.style.display = "flex";
+    div.style.flexDirection = "column";
+    div.style.justifyContent = "space-between";
+    div.style.aspectRatio = "1 / 1";
+    div.style.transition = "all 0.2s ease";
+    if (isCur) {
+      div.style.boxShadow = "0 0 10px rgba(255, 209, 92, 0.2)";
+    }
+
+    let scoreTxt = `<span style="color: var(--text-muted); font-size: 11px;">未開賽</span>`;
     if (item.played) {
-      scoreTxt = `<span style="font-weight: 800; color: #fff;">${item.homeScore} : ${item.awayScore}</span>`;
+      const userScore = item.isHome ? item.homeScore : item.awayScore;
+      const oppScore = item.isHome ? item.awayScore : item.homeScore;
+      let outcomeText = "";
+      let outcomeColor = "";
+
+      if (userScore > oppScore) {
+        outcomeText = "勝";
+        outcomeColor = "var(--accent-green)";
+      } else if (userScore < oppScore) {
+        outcomeText = "負";
+        outcomeColor = "var(--accent-red)";
+      } else {
+        outcomeText = "和";
+        outcomeColor = "#8a99ad";
+      }
+
+      scoreTxt = `
+        <div style="display: flex; flex-direction: column; align-items: center; gap: 2px;">
+          <span style="font-weight: 900; color: ${outcomeColor}; font-size: 14px;">${outcomeText} ${userScore}:${oppScore}</span>
+          <span style="font-size: 9px; color: var(--text-muted);">(${item.homeScore}:${item.awayScore})</span>
+        </div>
+      `;
     } else if (isCur) {
-      scoreTxt = `<span style="color: var(--accent-gold); font-weight: 700;">即將上演 🔥</span>`;
+      scoreTxt = `<span style="color: var(--accent-gold); font-weight: 800; font-size: 11px;">即將上演 🔥</span>`;
     }
 
     div.innerHTML = `
-      <div>
-        <span style="font-weight: 700; margin-right: 8px;">第 ${item.round} 週</span>
-        <span style="color: var(--text-muted); font-size: 11px;">${item.date}</span>
+      <div style="display: flex; justify-content: space-between; align-items: center;">
+        <span style="font-weight: 800; font-size: 12px; color: ${isCur ? 'var(--accent-gold)' : '#fff'};">W${item.round}</span>
+        <span style="color: var(--text-muted); font-size: 10px;">${item.date.split('/')[1] + '/' + item.date.split('/')[2]}</span>
       </div>
-      <div>
-        <span>${item.isHome ? gameState.custom.club : item.opponent.name}</span>
-        <span style="margin: 0 4px; color: var(--text-muted); font-size: 10px;">VS</span>
-        <span>${item.isHome ? item.opponent.name : gameState.custom.club}</span>
+      <div style="text-align: center; margin: 4px 0; font-size: 11px; font-weight: bold; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${item.opponent.badge} ${item.opponent.name}">
+        <span>${item.isHome ? '🏠' : '✈️'} ${item.opponent.badge}${item.opponent.name}</span>
       </div>
-      <div>${scoreTxt}</div>
+      <div style="text-align: center; margin-top: auto;">
+        ${scoreTxt}
+      </div>
     `;
     container.appendChild(div);
   });
@@ -1945,6 +2067,7 @@ function renderLeagueTable() {
   });
 }
 
+
 let simInterval = null;
 
 function setupCurrentMatchUI() {
@@ -1953,7 +2076,11 @@ function setupCurrentMatchUI() {
     const com = document.getElementById("match-commentary");
     if (com) com.innerText = "🏆 賽季已圓滿結束！請在積分榜檢視最終排名。";
     const btn = document.getElementById("btn-play-match");
-    if (btn) btn.disabled = true;
+    if (btn) {
+      btn.disabled = true;
+      btn.innerHTML = "⏳ 比賽進行中...";
+      btn.classList.remove("btn-proceed-active"); // 暫停黃金閃爍
+    }
     return;
   }
 
@@ -1983,80 +2110,225 @@ function setupCurrentMatchUI() {
   }
 }
 
+// ✅ 1. 陣型相剋矩陣 (放喺函數出面)
+const FORMATION_COUNTER = {
+  "4-3-3": { "3-5-2": 1.10, "4-4-2": 0.95 },
+  "4-4-2": { "4-3-3": 1.10, "3-5-2": 0.95 },
+  "3-5-2": { "4-4-2": 1.10, "4-3-3": 0.95 }
+};
+
+// ✅ 2. 完整優化版比賽模擬引擎
 function startMatchSimulation() {
+  // A. 根據你原本程式碼嘅變數，獲取 11 名正選
   const starters = gameState.squad.filter(p => p.isStarter);
   if (starters.length !== 11) {
-    showToast(`⚠️ 正選名單必須剛好為 11 人！目前為 ${starters.length} 人。`);
+    showToast(`⚠️ 正選名單必須剛好為 11 人！目前為 ${starters.length} 人。`, "error");
     return;
   }
 
   const btn = document.getElementById("btn-play-match");
-  btn.disabled = true;
+  if (btn) btn.disabled = true;
 
   const commentary = document.getElementById("match-commentary");
-  commentary.innerHTML = "📢 裁判一聲哨響，上半場正式開球！";
+  if (commentary) commentary.innerHTML = "📢 裁判一聲哨響，上半場正式開球！";
 
   const canvas = document.getElementById("pitch-canvas");
-  const ctx = canvas.getContext("2d");
+  const ctx = canvas ? canvas.getContext("2d") : null;
 
-  let ballX = canvas.width / 2;
-  let ballY = canvas.height / 2;
+  let ballX = canvas ? canvas.width / 2 : 150;
+  let ballY = canvas ? canvas.height / 2 : 100;
   let minute = 0;
   let userGoals = 0;
   let oppGoals = 0;
 
-  const myPwr = starters.reduce((acc, p) => acc + p.ovr, 0) / 11;
-  const oppPwr = randomInt(72, 83);
+  // B. 精密計算我方實戰平均戰力 (考慮體力、狀態、錯位懲罰與經驗)
+  let myPwr = 0;
+  starters.forEach(player => {
+    let playerEff = player.ovr || 50;
 
-  clearInterval(simInterval);
+    // 1. 體力影響：體力每低於 100，戰力成比例下跌 (最少降至 50% 實力)
+    const fitnessRatio = (player.fitness || 100) / 100;
+    playerEff *= (0.5 + 0.5 * fitnessRatio);
+
+    // 2. 狀態 (Condition) 隨機波動 (-15% 到 +15%)
+    const conditionModifier = 1 + ((player.condition || 5) - 5) * 0.03;
+    playerEff *= conditionModifier;
+
+    // 3. 位置匹配度懲罰：如果球員實際位置與上陣位置不符，實力打 7 折
+    if (player.actualPlayedPos && player.pos !== player.actualPlayedPos) {
+      playerEff *= 0.7;
+    }
+
+    // 4. 經驗加成 (28歲以上老將加成)
+    if (player.age && player.age > 28) {
+      playerEff += 2;
+    }
+
+    myPwr += playerEff;
+
+    // 5. 每場比賽消耗體力：根據「耐力 stamina」屬性減免體力消耗
+    const staminaAttr = (player.attributes && player.attributes.stamina) ? player.attributes.stamina : 10;
+    const loss = Math.max(8, 18 - Math.round(staminaAttr * 0.4));
+    player.fitness = Math.max(10, (player.fitness || 100) - loss);
+  });
+
+  myPwr = myPwr / 11; // 最終我方平均實戰評分
+
+  // C. 獲取對手戰力與主客場加成
+  const currentOpponent = gameState.schedule[gameState.currentRound - 1];
+  let oppPwr = (currentOpponent && currentOpponent.teamOvr) ? currentOpponent.teamOvr : randomInt(72, 83);
+
+  // 6. 陣型相剋加成
+  const myForm = typeof currentFormationKey !== "undefined" ? currentFormationKey : "4-3-3";
+  const oppForm = (currentOpponent && currentOpponent.formation) ? currentOpponent.formation : "4-4-2";
+  if (FORMATION_COUNTER[myForm] && FORMATION_COUNTER[myForm][oppForm]) {
+    myPwr *= FORMATION_COUNTER[myForm][oppForm];
+  }
+
+  // 7. 主客場因素 (+/- 5% 戰力)
+  if (currentOpponent && currentOpponent.isHome) {
+    myPwr *= 1.05;
+  } else {
+    oppPwr *= 1.05;
+  }
+
+  // D. 開始 2D 畫面與文字直播動畫
+  if (typeof clearInterval === "function") clearInterval(simInterval);
+
   simInterval = setInterval(() => {
     minute += 15;
 
-    ballX = Math.random() * (canvas.width - 40) + 20;
-    ballY = Math.random() * (canvas.height - 20) + 10;
-    drawPitch(ctx, ballX, ballY);
+    if (canvas && ctx) {
+      ballX = Math.random() * (canvas.width - 40) + 20;
+      ballY = Math.random() * (canvas.height - 20) + 10;
+      if (typeof drawPitch === "function") drawPitch(ctx, ballX, ballY);
+    }
 
+    // 入球機率與事件判定 (戰力差距會大幅影響入球率)
     if (Math.random() < 0.35) {
       if (Math.random() * (myPwr + 10) > Math.random() * (oppPwr + 10)) {
         userGoals++;
         const scorer = starters[randomInt(0, starters.length - 1)];
-        commentary.innerHTML = `⚽ <b>${minute}' GOAL!!</b> ${scorer.name} 門前抽射破網！ (${userGoals} - ${oppGoals})`;
+        if (commentary) {
+          commentary.innerHTML = `⚽ <b>${minute}' GOAL!!</b> ${scorer.name} 門前抽射破網！ (${userGoals} - ${oppGoals})`;
+        }
       } else {
         oppGoals++;
-        commentary.innerHTML = `🚨 <b>${minute}' 對手破門！</b> 後防走漏眼失球！ (${userGoals} - ${oppGoals})`;
+        if (commentary) {
+          commentary.innerHTML = `🚨 <b>${minute}' 對手破門！</b> 防線走漏眼失球！ (${userGoals} - ${oppGoals})`;
+        }
       }
     } else {
-      commentary.innerHTML = `⏱️ ${minute}' 中場激烈爭頂搶斷，雙方拉鋸中...`;
+      if (commentary) {
+        commentary.innerHTML = `🏃 <b>${minute}'</b> 中場激烈爭頂搶斷，雙方拉鋸中...`;
+      }
     }
 
     if (minute >= 90) {
       clearInterval(simInterval);
-      btn.disabled = false;
-      finishMatch(userGoals, oppGoals);
+      if (btn) {
+        btn.disabled = false;
+        btn.innerHTML = "⚔️ 開展本週賽事";
+        btn.classList.add("btn-proceed-active"); // 恢復黃金閃爍
+      }
+      if (typeof finishMatch === "function") {
+        finishMatch(userGoals, oppGoals);
+      }
     }
-  }, 400);
+  }, 1500);
 }
 
 function drawPitch(ctx, bx, by) {
+  // 1. Draw green stripes turf
   ctx.fillStyle = "#1b4332";
   ctx.fillRect(0, 0, 500, 150);
 
-  ctx.strokeStyle = "rgba(255,255,255,0.3)";
-  ctx.lineWidth = 2;
-  ctx.strokeRect(10, 10, 480, 130);
+  ctx.fillStyle = "#2d6a4f";
+  for (let i = 0; i < 10; i++) {
+    if (i % 2 === 0) {
+      ctx.fillRect(i * 50, 0, 25, 150);
+    }
+  }
 
+  // 2. Outer boundary line
+  ctx.strokeStyle = "rgba(255,255,255,0.4)";
+  ctx.lineWidth = 1.5;
+  ctx.strokeRect(15, 10, 470, 130);
+
+  // Center division
   ctx.beginPath();
   ctx.moveTo(250, 10);
   ctx.lineTo(250, 140);
   ctx.stroke();
 
+  // Center Circle
   ctx.beginPath();
   ctx.arc(250, 75, 25, 0, Math.PI * 2);
   ctx.stroke();
 
-  ctx.fillStyle = "#ffd15c";
+  // Boxes
+  ctx.strokeRect(15, 35, 45, 80);
+  ctx.strokeRect(15, 50, 15, 50);
+  ctx.strokeRect(440, 35, 45, 80);
+  ctx.strokeRect(470, 50, 15, 50);
+
+  // Goal nets
+  ctx.strokeStyle = "rgba(255,255,255,0.8)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(15, 60); ctx.lineTo(10, 60); ctx.lineTo(10, 90); ctx.lineTo(15, 90);
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(485, 60); ctx.lineTo(490, 60); ctx.lineTo(490, 90); ctx.lineTo(485, 90);
+  ctx.stroke();
+
+  // 3. Render Home and Away Player dots realistically chasing/defending around the ball!
+  const numPlayers = 5;
+  const homeColor = "#ffd15c";
+  const awayColor = "#38bdf8";
+
+  for (let i = 0; i < numPlayers; i++) {
+    // Home Player Dot
+    let hx = 100 + i * 30 + (bx - 250) * 0.2 + Math.sin(i + bx / 10) * 15;
+    let hy = 30 + i * 22 + (by - 75) * 0.2 + Math.cos(i + by / 10) * 15;
+    hx = Math.max(25, Math.min(475, hx));
+    hy = Math.max(15, Math.min(135, hy));
+
+    ctx.fillStyle = homeColor;
+    ctx.beginPath();
+    ctx.arc(hx, hy, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#000";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+
+    // Away Player Dot
+    let ax = 280 + i * 30 + (bx - 250) * 0.2 + Math.cos(i + bx / 10) * 15;
+    let ay = 30 + i * 22 + (by - 75) * 0.2 + Math.sin(i + by / 10) * 15;
+    ax = Math.max(25, Math.min(475, ax));
+    ay = Math.max(15, Math.min(135, ay));
+
+    ctx.fillStyle = awayColor;
+    ctx.beginPath();
+    ctx.arc(ax, ay, 4, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#000";
+    ctx.lineWidth = 1;
+    ctx.stroke();
+  }
+
+  // 4. Detailed White Match Ball
+  ctx.fillStyle = "#ffffff";
   ctx.beginPath();
   ctx.arc(bx, by, 5, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = "#000";
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  ctx.fillStyle = "#000000";
+  ctx.beginPath();
+  ctx.arc(bx, by, 1.5, 0, Math.PI * 2);
   ctx.fill();
 }
 
@@ -2073,19 +2345,96 @@ function finishMatch(userGoals, oppGoals) {
   }
 
   const stadiumLvl = gameState.facilities.find(f => f.id === "stadium").level;
+
+  // 建議 1: 票價定價權 (Stadium level >= 3)
+  let ticketMultiplier = 1.0;
+  let repMultiplier = 1.0;
+  if (stadiumLvl >= 3) {
+    if (gameState.pricingMode === "high") {
+      ticketMultiplier = 1.8; // 門票收入大增
+      repMultiplier = 0.5;    // 聲望增長速度變慢
+      showToast("📢 本週實行高票價，門票收益大增，但主場士氣加成變低！");
+      // 高票價導致主場大勝但士氣加成變低
+      gameState.squad.forEach(p => { if (p.isStarter) p.morale = "一般"; });
+    } else {
+      ticketMultiplier = 0.7; // 門票收入略降
+      repMultiplier = 1.5;    // 平民票價：每週聲望增長 +50%
+      showToast("📢 本週平民票價：座無虛席！球迷聲望增長 +50%，且主場比賽勝率獲得額外士氣加成！");
+      gameState.squad.forEach(p => { if (p.isStarter) p.morale = "極度高昂"; });
+    }
+  }
+
   let matchReward = 8000 + (stadiumLvl - 1) * 6000;
   if (userGoals > oppGoals) matchReward += 12000;
   else if (userGoals === oppGoals) matchReward += 5000;
 
+  matchReward = Math.round(matchReward * ticketMultiplier);
+
   const sponsorLvl = gameState.facilities.find(f => f.id === "sponsor").level;
   const sponsorIncome = sponsorLvl * 4000;
+
+  // 建議 3: 公關經理 (PR Manager) 加成
+  const prManager = gameState.staff.find(s => s.id === "staff_pr");
+  let commercialMultiplier = 1.0;
+  if (prManager) {
+    commercialMultiplier += 0.15; // PR Manager bonus +15%
+  }
+
+  let totalMatchReward = Math.round(matchReward * commercialMultiplier);
+  let totalSponsorIncome = Math.round(sponsorIncome * commercialMultiplier);
+
+  // 建議 4: 商業副業被動收入與被動聲望
+  let megastoreIncome = 0;
+  let foodcourtIncome = 0;
+  let museumRepGain = 0;
+
+  const megastore = gameState.commercial.find(c => c.id === "megastore");
+  if (megastore && megastore.level > 0) {
+    megastoreIncome = Math.min(50000, gameState.reputation * 4 * megastore.level);
+  }
+  const foodcourt = gameState.commercial.find(c => c.id === "foodcourt");
+  if (foodcourt && foodcourt.level > 0) {
+    foodcourtIncome = stadiumLvl * 4000 * foodcourt.level;
+  }
+  const museum = gameState.commercial.find(c => c.id === "museum");
+  if (museum && museum.level > 0) {
+    museumRepGain = 100 * museum.level;
+  }
+
+  // 職員週薪扣減
+  const totalStaffWage = gameState.staff.reduce((sum, s) => sum + s.wage, 0);
 
   const totalWeeklyWage = gameState.squad.reduce((sum, p) => sum + (p.wage || 1000), 0) + gameState.reserves.reduce((sum, p) => sum + (p.wage || 800), 0);
   const totalYouthExpense = gameState.youthFacilities.reduce((sum, f) => sum + f.weeklyExpense, 0);
 
-  const netWeeklyCash = matchReward + sponsorIncome - totalWeeklyWage - totalYouthExpense;
+  const netWeeklyCash = totalMatchReward + totalSponsorIncome + megastoreIncome + foodcourtIncome - totalWeeklyWage - totalYouthExpense - totalStaffWage;
 
   gameState.cash = Math.max(0, gameState.cash + netWeeklyCash);
+
+  // 每週聲望結算 (包括歷史博物館 & 票價政策)
+  let reputationGain = 0;
+  if (userGoals > oppGoals) reputationGain = 100;
+  else if (userGoals === oppGoals) reputationGain = 30;
+  else reputationGain = 10;
+
+  reputationGain = Math.round((reputationGain + museumRepGain) * repMultiplier);
+  gameState.reputation = Math.max(100, gameState.reputation + reputationGain);
+
+  // 建議 1: 隨機突發基建事件 (每週結算後 20% 機率觸發)
+  if (Math.random() < 0.20) {
+    setTimeout(() => { triggerRandomEvent(); }, 2000);
+  }
+
+  // 隨機事件倒數計
+  if (gameState.leakageWeeks > 0) {
+    gameState.leakageWeeks--;
+    if (gameState.leakageWeeks === 0) {
+      showToast("🔧 訓練中心漏水問題已排除，加練效率恢復 100%！");
+    }
+  }
+
+  updateTeamStats(gameState.custom.club, userGoals, oppGoals);
+  updateTeamStats(curMatch.opponent.name, oppGoals, userGoals);
 
   updateTeamStats(gameState.custom.club, userGoals, oppGoals);
   updateTeamStats(curMatch.opponent.name, oppGoals, userGoals);
@@ -2093,9 +2442,44 @@ function finishMatch(userGoals, oppGoals) {
   simulateOtherLeagueMatches(curMatch.opponent.name);
   processPostMatchGrowth(userGoals, oppGoals);
 
+  // === 董事會任務自動推進 ===
+  if (gameState.tasks) {
+    // 1. 每週勝仗任務
+    const winTask = gameState.tasks.find(t => t.id === "first_win");
+    if (winTask && userGoals > oppGoals && !winTask.claimed) {
+      winTask.progress = 1;
+    }
+
+    // 2. 零封對手任務
+    const cleanTask = gameState.tasks.find(t => t.id === "clean_sheet");
+    if (cleanTask && oppGoals === 0 && !cleanTask.claimed) {
+      cleanTask.progress = 1;
+    }
+
+    // 3. 提拔青訓小將出戰正選
+    const youthTask = gameState.tasks.find(t => t.id === "field_youth");
+    const starters = gameState.squad.filter(p => p.isStarter);
+    const hasYouthStarter = starters.some(p => p.age <= 18 || p.isYouth);
+    if (youthTask && hasYouthStarter && !youthTask.claimed) {
+      youthTask.progress = 1;
+    }
+
+    // 4. 累積勝場里程碑
+    const streakTask = gameState.tasks.find(t => t.id === "win_streak");
+    if (streakTask && userGoals > oppGoals && !streakTask.claimed) {
+      streakTask.progress = Math.min(streakTask.target, streakTask.progress + 1);
+    }
+
+    // 5. 聯賽前四名里程碑
+    const topFourTask = gameState.tasks.find(t => t.id === "top_four");
+    const myRank = gameState.leagueTable.findIndex(t => t.name === gameState.custom.club);
+    if (topFourTask && myRank !== -1 && myRank < 4 && !topFourTask.claimed) {
+      topFourTask.progress = 1;
+    }
+  }
+
   gameState.currentRound++;
 
-  // 10 月中旬自動觸發年度青訓選秀
   if (gameState.currentRound === 9) {
     setTimeout(() => {
       generateYouthIntake(true);
@@ -2103,7 +2487,6 @@ function finishMatch(userGoals, oppGoals) {
     }, 1200);
   }
 
-  // 預備隊聯賽以賽代練模擬（正確放置在 finishMatch 內部）
   const reservesReport = simulateReservesWeeklyMatch();
   if (reservesReport && reservesReport.growthLog.length > 0) {
     const reportList = document.getElementById("report-players-list");
@@ -2126,27 +2509,12 @@ function finishMatch(userGoals, oppGoals) {
   renderLeagueTable();
   updateHeaderUI();
   setupCurrentMatchUI();
+
+  // 喺 finishMatch() 最後加入：
+  updateTaskProgress();
 }
 
 
-// 在 finishMatch 結尾加入預備隊模擬：
-const reservesReport = simulateReservesWeeklyMatch();
-if (reservesReport && reservesReport.growthLog.length > 0) {
-  const reportList = document.getElementById("report-players-list");
-  if (reportList) {
-    const divider = document.createElement("div");
-    divider.style.cssText = "margin-top: 10px; padding-top: 8px; border-top: 1px dashed var(--accent-gold); color: var(--accent-gold); font-weight: bold;";
-    divider.innerText = `🛡️ ${reservesReport.score}`;
-    reportList.appendChild(divider);
-
-    reservesReport.growthLog.forEach(msg => {
-      const item = document.createElement("div");
-      item.style.cssText = "font-size: 12px; color: var(--accent-green); padding: 2px 0;";
-      item.innerText = `📈 預備隊以賽代練：${msg}`;
-      reportList.appendChild(item);
-    });
-  }
-}
 
 function updateTeamStats(teamName, myScore, oppScore) {
   const row = gameState.leagueTable.find(t => t.name === teamName);
@@ -2169,15 +2537,19 @@ function updateTeamStats(teamName, myScore, oppScore) {
 }
 
 function simulateOtherLeagueMatches(playedOppName) {
-  const others = OPPONENTS_DATA.filter(o => o.name !== playedOppName);
-  for (let i = 0; i < others.length; i += 2) {
-    if (i + 1 < others.length) {
-      const g1 = randomInt(0, 3);
-      const g2 = randomInt(0, 3);
-      updateTeamStats(others[i].name, g1, g2);
-      updateTeamStats(others[i + 1].name, g2, g1);
-    }
-  }
+  const curMatch = gameState.schedule.find(m => m.round === gameState.currentRound);
+  if (!curMatch || !curMatch.fixtures) return;
+
+  curMatch.fixtures.forEach(match => {
+    const g1 = randomInt(0, 3);
+    const g2 = randomInt(0, 3);
+
+    match.homeScore = g1;
+    match.awayScore = g2;
+
+    updateTeamStats(match.home.name, g1, g2);
+    updateTeamStats(match.away.name, g2, g1);
+  });
 }
 
 function processPostMatchGrowth(uG, oG) {
@@ -2191,8 +2563,17 @@ function processPostMatchGrowth(uG, oG) {
   const trainingLvl = gameState.facilities.find(f => f.id === "training").level;
   const growthMultiplier = 1 + (trainingLvl - 1) * 0.2;
 
+  // 建議 3: 防守教頭 (Defender Coach) 加成
+  const defCoach = gameState.staff.find(s => s.id === "staff_def");
+
   starters.forEach(p => {
     p.energy = Math.max(10, p.energy - randomInt(18, 28));
+
+    // 防守教頭加成給後衛防守成長額外 +15%
+    let defMultiplier = 1.0;
+    if (p.pos === "DF" && defCoach) {
+      defMultiplier += 0.15;
+    }
 
     let statGainText = "無明顯增長";
     if (p.ovr < p.pot) {
@@ -2200,7 +2581,7 @@ function processPostMatchGrowth(uG, oG) {
         p.att = Math.min(p.pot, p.att + Math.round(1 * growthMultiplier));
         statGainText = `進攻屬性 +${Math.round(1 * growthMultiplier)}`;
       } else if (p.focus === "defense" && Math.random() < 0.65) {
-        p.def = Math.min(p.pot, p.def + Math.round(1 * growthMultiplier));
+        p.def = Math.min(p.pot, p.def + Math.round(1 * growthMultiplier * defMultiplier));
         statGainText = `防守屬性 +${Math.round(1 * growthMultiplier)}`;
       } else if (Math.random() < 0.5) {
         p.att = Math.min(p.pot, p.att + 1);
@@ -2240,40 +2621,83 @@ function renderOpponentsTab() {
     card.className = "opponent-card";
     card.style.borderLeftColor = opp.color;
 
-    let squadListHtml = "";
-    if (opp.squad && opp.squad.length > 0) {
-      squadListHtml = `
-        <div style="margin-top: 10px; border-top: 1px solid rgba(255,255,255,0.08); padding-top: 8px;">
-          <div style="font-size: 11px; font-weight: bold; color: var(--accent-gold); margin-bottom: 6px;">
-            👥 核心名冊 (點擊檢視、球探考察或提出報價)：
-          </div>
-          <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 6px;">
-            ${opp.squad.map(p => `
-              <div onclick="openPlayerModal('${p.id}')"
-                   style="background: rgba(0,0,0,0.3); border: 1px solid var(--border-glass); border-radius: 6px; padding: 4px 6px; cursor: pointer; display: flex; align-items: center; gap: 6px;"
-                   title="點擊檢視或考察">
-                <span class="pitch-role-badge" style="position: static; font-size: 9px;">${p.detailPos}</span>
-                <span style="font-size: 11px; font-weight: bold; color: #fff; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${p.name}</span>
-                <span style="font-size: 10px; color: ${p.scouted ? 'var(--accent-gold)' : '#64748b'}; margin-left: auto;">${p.scouted ? p.ovr : '??'}</span>
-              </div>
-            `).join("")}
-          </div>
-        </div>
-      `;
-    }
-
     card.innerHTML = `
-      <div style="display: flex; justify-content: space-between; align-items: center;">
+      <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
         <span style="font-size: 24px;">${opp.badge}</span>
         <span style="font-size: 11px; font-weight: 800; color: ${opp.color}; background: rgba(255,255,255,0.06); padding: 2px 8px; border-radius: 4px;">${opp.style}</span>
       </div>
       <div style="font-size: 15px; font-weight: 800; color: #fff;">${opp.name}</div>
-      <div style="font-size: 12px; color: var(--text-muted);">🏟️ 主場：${opp.stadium}</div>
-      <p style="font-size: 12px; color: #cbd5e1; line-height: 1.4;">${opp.desc}</p>
-      ${squadListHtml}
+      <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">🏟️ 主場：${opp.stadium}</div>
+      <p style="font-size: 12px; color: #cbd5e1; line-height: 1.4; margin-bottom: 12px; flex: 1;">${opp.desc}</p>
+      
+      <button class="btn btn-primary" style="width: 100%; padding: 8px; font-size: 11px; font-weight: bold; background: ${opp.color}33; border: 1px solid ${opp.color}; color: #fff; border-radius: 6px;" onclick="viewOpponentClubRoster(${opp.id})">
+        👥 進入球會查看成員名冊 (${opp.squad ? opp.squad.length : 0}人)
+      </button>
     `;
     container.appendChild(card);
   });
+}
+
+function viewOpponentClubRoster(oppId) {
+  const opp = OPPONENTS_DATA.find(x => x.id === oppId);
+  if (!opp) return;
+
+  const modal = document.getElementById("player-modal");
+  const body = document.getElementById("modal-player-body");
+  const title = document.getElementById("modal-player-title");
+  if (!modal || !body) return;
+
+  if (title) title.innerText = `${opp.badge} ${opp.name} - 球員名冊`;
+
+  let squadListHtml = "";
+  if (opp.squad && opp.squad.length > 0) {
+    squadListHtml = opp.squad.map(p => {
+      const photo = getPlayerAvatarSrc(p);
+      const isScouted = p.scouted !== false;
+      return `
+        <div onclick="openPlayerModal('${p.id}')"
+             style="background: rgba(255,255,255,0.03); border: 1px solid var(--border-glass); border-radius: 8px; padding: 10px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; transition: all 0.2s;"
+             onmouseover="this.style.background='rgba(255,255,255,0.08)'"
+             onmouseout="this.style.background='rgba(255,255,255,0.03)'">
+          <div style="display: flex; align-items: center; gap: 10px;">
+            <div style="width: 36px; height: 36px; border-radius: 50%; overflow: hidden; border: 1px solid var(--border-glass); background: #111;">
+              <img src="${photo}" style="width: 100%; height: 100%; object-fit: cover;" />
+            </div>
+            <div>
+              <div style="font-weight: bold; color: #fff; font-size: 13px;">${p.name} (${p.age}歲)</div>
+              <div style="font-size: 11px; color: var(--text-muted); margin-top: 1px;">
+                位置: <b style="color: #38bdf8;">${p.detailPos || p.pos}</b>
+              </div>
+            </div>
+          </div>
+          <div style="text-align: right;">
+            <div style="font-size: 11px; color: var(--text-muted);">能力評分</div>
+            <div style="font-size: 13px; font-weight: bold; color: ${isScouted ? 'var(--accent-gold)' : '#64748b'};">
+              ${isScouted ? p.ovr : '??'}
+            </div>
+          </div>
+        </div>
+      `;
+    }).join("");
+  } else {
+    squadListHtml = `<div style="text-align: center; color: var(--text-muted); padding: 20px;">此球會暫無註冊球員。</div>`;
+  }
+
+  body.innerHTML = `
+    <div style="padding: 16px; max-height: 70vh; overflow-y: auto; display: flex; flex-direction: column; gap: 10px;">
+      <div style="background: rgba(0,0,0,0.25); border: 1px solid var(--border-glass); border-radius: 10px; padding: 12px; margin-bottom: 8px;">
+        <div style="font-size: 12px; color: var(--text-muted);">🏟️ 主場球場: <b>${opp.stadium}</b></div>
+        <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">🎯 戰術風格: <b style="color: var(--accent-blue);">${opp.style}</b></div>
+        <p style="font-size: 12px; color: #cbd5e1; margin-top: 6px; line-height: 1.4;">${opp.desc}</p>
+      </div>
+      <div style="font-size: 12px; font-weight: bold; color: var(--accent-gold); margin-bottom: 4px;">👥 註冊一線隊球員 (${opp.squad.length} 人)：</div>
+      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px;">
+        ${squadListHtml}
+      </div>
+    </div>
+  `;
+
+  modal.style.display = "flex";
 }
 
 function renderFacilities() {
@@ -2285,6 +2709,19 @@ function renderFacilities() {
     const card = document.createElement("div");
     card.className = "facility-card";
 
+    let pricingControlHtml = "";
+    if (f.id === "stadium" && f.level >= 3) {
+      pricingControlHtml = `
+        <div style="margin-top: 10px; padding: 10px; background: rgba(255,255,255,0.03); border: 1px solid var(--border-glass); border-radius: 8px;">
+          <div style="font-size: 11px; font-weight: bold; color: var(--accent-gold); margin-bottom: 6px;">🎫 票價定價權管理</div>
+          <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px;">
+            <button class="btn ${gameState.pricingMode === 'normal' ? 'btn-primary' : 'btn-secondary'}" style="font-size: 10px; padding: 4px;" onclick="setPricingMode('normal')">平民票價 (聲望+50%)</button>
+            <button class="btn ${gameState.pricingMode === 'high' ? 'btn-primary' : 'btn-secondary'}" style="font-size: 10px; padding: 4px;" onclick="setPricingMode('high')">高定價 (收益x1.8)</button>
+          </div>
+        </div>
+      `;
+    }
+
     card.innerHTML = `
       <div>
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
@@ -2292,8 +2729,9 @@ function renderFacilities() {
           <span class="badge-pos" style="background: rgba(255,255,255,0.1);">Lv.${f.level} / ${f.maxLevel}</span>
         </div>
         <p style="font-size: 12px; color: var(--text-muted); line-height: 1.4; margin-bottom: 12px;">${f.desc}</p>
+        ${pricingControlHtml}
       </div>
-      <button class="btn btn-secondary" style="width: 100%;" onclick="upgradeFacility('${f.id}')" ${f.level >= f.maxLevel ? 'disabled' : ''}>
+      <button class="btn btn-secondary" style="width: 100%; margin-top: 10px;" onclick="upgradeFacility('${f.id}')" ${f.level >= f.maxLevel ? 'disabled' : ''}>
         ${f.level >= f.maxLevel ? '已升至最高等級' : `升級建設 ($${f.cost.toLocaleString()})`}
       </button>
     `;
@@ -2325,7 +2763,9 @@ function switchTab(tabId) {
 
   const targetPane = document.getElementById(tabId);
   if (targetPane) targetPane.classList.add("active");
-  if (event && event.target) event.target.classList.add("active");
+  if (window.event && window.event.target) {
+    window.event.target.classList.add("active");
+  }
 
   if (tabId === "tab-youth") {
     renderYouthTab();
@@ -2333,29 +2773,47 @@ function switchTab(tabId) {
     renderOpponentsTab();
   } else if (tabId === "tab-market") {
     renderGlobalMarket();
+  } else if (tabId === "tab-transfer-hub") {
+    renderTransferHubTab();
+  } else if (tabId === "tab-tasks") {
+    renderTasksTab();
+  } else if (tabId === "tab-facilities") {
+    renderFacilities();
+    renderCommercial();
+    renderStaff();
   }
 }
 
 function updateHeaderUI() {
-  document.getElementById("val-cash").innerText = `$${gameState.cash.toLocaleString()}`;
-  document.getElementById("val-week").innerText = `第 ${gameState.currentRound} 週`;
-  document.getElementById("val-rep").innerText = `${gameState.reputation.toLocaleString()} ★`;
+  const cashEl = document.getElementById("val-cash");
+  const weekEl = document.getElementById("val-week");
+  const repEl = document.getElementById("val-rep");
+  const tokensEl = document.getElementById("val-scout-tokens");
 
-  const totalWage = gameState.squad.reduce((sum, p) => sum + (p.wage || 1000), 0) + gameState.reserves.reduce((sum, p) => sum + (p.wage || 800), 0);
+  if (cashEl) cashEl.innerText = `$${gameState.cash.toLocaleString()}`;
+  if (weekEl) weekEl.innerText = `第 ${gameState.currentRound} 週`;
+  if (repEl) repEl.innerText = `${gameState.reputation.toLocaleString()} ★`;
+  if (tokensEl) tokensEl.innerText = `${gameState.scoutTokens !== undefined ? gameState.scoutTokens : 3} 枚`;
+
+  const curMatch = gameState.schedule.find(m => m.round === gameState.currentRound);
+  const dateStr = curMatch ? curMatch.date : "2026/08/15";
+  const leagueTag = document.getElementById("display-league-tag");
+  if (leagueTag) {
+    leagueTag.innerHTML = `${gameState.custom.country} · ${gameState.custom.league} | 📅 <b>${dateStr}</b>`;
+  }
+
+  const totalWage = (gameState.squad || []).reduce((sum, p) => sum + (p.wage || 1000), 0) +
+    (gameState.reserves || []).reduce((sum, p) => sum + (p.wage || 800), 0);
   const wagePill = document.getElementById("val-total-wage");
   if (wagePill) {
     const wageStr = totalWage >= 10000 ? `$${(totalWage / 10000).toFixed(1)} 萬/週` : `$${totalWage.toLocaleString()} /週`;
     wagePill.innerText = wageStr;
+    if (typeof saveGame === "function") saveGame();
   }
 }
 
-function showToast(msg) {
-  const toast = document.getElementById("toast");
-  if (!toast) return;
-  toast.innerText = msg;
-  toast.classList.add("show");
-  setTimeout(() => toast.classList.remove("show"), 2500);
-}
+/* First renderTasksTab merged into the final main definition */
+
 /* =========================================================================
    獨立分頁版：轉會交易、多方報價、財政預算與成交歷史管理中心 (Full Tab Hub)
    ========================================================================= */
@@ -2368,25 +2826,7 @@ if (!gameState.transferHistory) {
 // 儲存目前正在詳細商討中的球員報價狀態
 let currentHubNegotiation = null;
 
-// 切換分頁時若切到本分頁，自動調用渲染
-const originalSwitchTab = window.switchTab;
-window.switchTab = function (tabId) {
-  if (typeof originalSwitchTab === "function") {
-    originalSwitchTab(tabId);
-  } else {
-    document.querySelectorAll(".tab-pane").forEach(el => el.classList.remove("active"));
-    document.querySelectorAll(".nav-tab").forEach(el => el.classList.remove("active"));
-    const target = document.getElementById(tabId);
-    if (target) target.classList.add("active");
-    if (event && event.target) event.target.classList.add("active");
-  }
-
-  if (tabId === "tab-transfer-hub") {
-    renderTransferHubTab();
-  }
-};
-
-// 兼容舊按鈕：若點擊 openTransferHubModal 直接切換到本分頁
+// 兼容舊按鈕呼叫
 function openTransferHubModal() {
   switchTab("tab-transfer-hub");
 }
@@ -2435,7 +2875,6 @@ function renderTransferHubTab() {
       if (p.isTransferListed) badges.push('<span class="badge-pos" style="background: rgba(239,68,68,0.2); color: #ef4444; border: 1px solid #ef4444;">🏷️ 掛牌出售中</span>');
       if (p.isLoanListed) badges.push('<span class="badge-pos" style="background: rgba(59,130,246,0.2); color: #38bdf8; border: 1px solid #38bdf8;">✈️ 掛牌外借中</span>');
 
-      // 動態判定當前有意向的買家數量
       const suitorCount = (p.ovr * 7 + p.age) % 3 + 2;
 
       return `
@@ -2475,7 +2914,7 @@ function renderTransferHubTab() {
   if (gameState.transferHistory.length === 0) {
     historyRows = `<tr><td colspan="5" style="text-align: center; color: var(--text-muted); padding: 18px;">本賽季暫無轉會成交紀錄。</td></tr>`;
   } else {
-    historyRows = gameState.transferHistory.map((item, idx) => `
+    historyRows = gameState.transferHistory.map((item) => `
       <tr>
         <td style="color: var(--text-muted);">${item.date || '第 ' + item.round + ' 週'}</td>
         <td style="font-weight: bold; color: #fff;">${item.playerName} (${item.pos})</td>
@@ -2496,7 +2935,6 @@ function renderTransferHubTab() {
   // 4. 組合主工作台介面
   container.innerHTML = `
     <div>
-      <!-- 頂部四大財政與轉會預算指標 -->
       <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin-bottom: 20px;">
         <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--border-glass); border-radius: 12px; padding: 14px;">
           <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">💼 可用轉會資金</div>
@@ -2529,7 +2967,6 @@ function renderTransferHubTab() {
         </div>
       </div>
 
-      <!-- 掛牌球員與買家報價清單 -->
       <div style="margin-bottom: 24px;">
         <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
           <div style="font-size: 15px; font-weight: 800; color: #fff; display: flex; align-items: center; gap: 8px;">
@@ -2545,7 +2982,6 @@ function renderTransferHubTab() {
         <div>${listedHtml}</div>
       </div>
 
-      <!-- 本賽季轉會成交歷史帳簿 -->
       <div style="background: rgba(0, 0, 0, 0.2); border: 1px solid var(--border-glass); border-radius: 12px; padding: 16px;">
         <div style="font-size: 14px; font-weight: 800; color: #fff; margin-bottom: 12px; display: flex; justify-content: space-between; align-items: center;">
           <span>📜 本賽季正式轉會成交歷史帳簿</span>
@@ -2570,18 +3006,16 @@ function renderTransferHubTab() {
   `;
 }
 
-// 進入某位球員的多方買家報價儀表板
+
 function enterHubMultiOffers(playerId) {
   const allMyPlayers = [...(gameState.squad || []), ...(gameState.reserves || [])];
   const player = allMyPlayers.find(x => x.id === playerId);
   if (!player) return;
 
   const baseVal = player.marketValue || (player.ovr * 25000);
-
-  // 初始化 2 ~ 4 間隨機競爭買家
   const candidateClubs = [...OPPONENTS_DATA].sort(() => 0.5 - Math.random()).slice(0, randomInt(2, 4));
 
-  const offers = candidateClubs.map((club, idx) => {
+  const offers = candidateClubs.map((club) => {
     const priceFactor = 0.94 + (Math.random() * 0.28);
     const initialFee = Math.round((baseVal * priceFactor) / 10000) * 10000;
     const sellOnClause = randomInt(10, 25);
@@ -2596,7 +3030,7 @@ function enterHubMultiOffers(playerId) {
       baseFee: initialFee,
       sellOnPct: sellOnClause,
       bonusClause: bonus,
-      status: "待處理" // '待處理' | '對方已同意條款' | '談判破裂 (已撤回)'
+      status: "待處理"
     };
   });
 
@@ -2605,18 +3039,16 @@ function enterHubMultiOffers(playerId) {
     playerName: player.name,
     playerPos: player.detailPos || player.pos,
     baseVal: baseVal,
-    selectedOfferIndex: null, // 是否展開某家深入還價
+    selectedOfferIndex: null,
     offers: offers
   };
 
   renderTransferHubTab();
 }
 
-// 繪製多方報價儀表板（非彈窗，全頁面內嵌渲染）
 function renderHubMultiOffersView(container) {
   const neg = currentHubNegotiation;
 
-  // 若點擊了某一間球會深入還價，則渲染詳細還價表單
   if (neg.selectedOfferIndex !== null) {
     renderHubSingleOfferDetail(container);
     return;
@@ -2677,7 +3109,7 @@ function renderHubMultiOffersView(container) {
       <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; border-bottom: 1px solid var(--border-glass); padding-bottom: 12px;">
         <div>
           <h2 style="margin: 0; font-size: 18px; color: #fff;">
-            📋 【${neg.playerName} (${neg.playerPos})】多方報價與談判總覽
+            📋 【\${neg.playerName} (\${neg.playerPos})】多方報價與談判總覽
           </h2>
           <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">
             市場參考估值：<b style="color: var(--accent-gold);">$${neg.baseVal.toLocaleString()}</b> · 共有 <b>${neg.offers.length} 間球會</b> 提出正式報價
@@ -2697,7 +3129,6 @@ function renderHubMultiOffersView(container) {
   `;
 }
 
-// 選擇單一球會進行詳細條款與還價
 function hubSelectOfferForDetail(idx) {
   if (currentHubNegotiation) {
     currentHubNegotiation.selectedOfferIndex = idx;
@@ -2705,7 +3136,6 @@ function hubSelectOfferForDetail(idx) {
   }
 }
 
-// 渲染深入還價工作台
 function renderHubSingleOfferDetail(container) {
   const neg = currentHubNegotiation;
   const item = neg.offers[neg.selectedOfferIndex];
@@ -2716,7 +3146,7 @@ function renderHubSingleOfferDetail(container) {
         <span style="font-size: 44px;">${item.clubBadge}</span>
         <div>
           <h2 style="margin: 0; color: #fff; font-size: 18px;">${item.clubName} 的專屬收購合約書</h2>
-          <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">收購目標：<b>${neg.playerName}</b> (${neg.playerPos})</div>
+          <div style="font-size: 12px; color: var(--text-muted); margin-top: 2px;">收購目標：<b>\${neg.playerName}</b> (\${neg.playerPos})</div>
         </div>
       </div>
 
@@ -2736,7 +3166,6 @@ function renderHubSingleOfferDetail(container) {
         </div>
       </div>
 
-      <!-- 還價商討區塊 -->
       <div style="background: rgba(255, 255, 255, 0.03); border: 1px solid var(--accent-gold); border-radius: 10px; padding: 14px; margin-bottom: 16px;">
         <div style="font-size: 13px; font-weight: bold; color: #fff; margin-bottom: 10px;">💬 向 ${item.clubName} 董事會提出還價方案：</div>
 
@@ -2897,3 +3326,971 @@ function recordTransferBuyHistory(p, sellerClub, fee) {
     sellOn: 0
   });
 }
+
+/* =========================================================================
+   球探考察與派遣發掘系統 (修復版與潛力範圍化)
+   ========================================================================= */
+
+// 輔助函數：計算未簽約球員的潛力範圍 (例如 82 -> "79 ~ 85")
+function getDisplayPotential(p, isMyPlayer) {
+  if (isMyPlayer) {
+    return String(p.pot);
+  }
+  if (!p.scouted && p.scouted !== undefined) {
+    return "??";
+  }
+
+  const minRange = Math.max(p.ovr, p.pot - 3);
+  const maxRange = Math.min(99, p.pot + 3);
+  return `${minRange} ~ ${maxRange}`;
+}
+
+// 轉會市場 / 對手名冊中考察球員 (探明後潛力顯示範圍)
+function scoutOpponentPlayer(playerId) {
+  const res = findPlayerGlobally(playerId);
+  if (!res) {
+    showToast("⚠️ 找不到該球員資料！");
+    return;
+  }
+
+  const cost = 3000;
+  if (gameState.cash < cost) {
+    showToast(`⚠️ 球會資金不足 ($${cost.toLocaleString()}) 派遣球探！`);
+    return;
+  }
+
+  gameState.cash -= cost;
+  res.player.scouted = true;
+
+  if (typeof OPPONENTS_DATA !== "undefined") {
+    OPPONENTS_DATA.forEach(opp => {
+      if (opp.squad) {
+        const target = opp.squad.find(x => x.id === playerId);
+        if (target) target.scouted = true;
+      }
+    });
+  }
+
+  if (!res.player.attributes && typeof generateFMAttributes === "function") {
+    res.player.attributes = generateFMAttributes(res.player.ovr, res.player.pos);
+  }
+
+  updateHeaderUI();
+  if (typeof renderOpponentsTab === "function") renderOpponentsTab();
+  if (typeof renderGlobalMarket === "function") renderGlobalMarket();
+
+  openPlayerModal(playerId);
+
+  const potRange = getDisplayPotential(res.player, false);
+  showToast(`🔭 球探報告送達！已探明【${res.player.name}】(評分: ${res.player.ovr} / 預估潛力: ${potRange})！`);
+}
+
+// 暫存球探發掘候選人
+let currentScoutedCandidate = null;
+
+// 派遣球探網絡：消耗美金與球探勳章雙貨幣（傳奇需 5 枚）
+function dispatchScout(tier, cost) {
+  let requiredTokens = 1;
+  if (tier === "europe") requiredTokens = 3;
+  else if (tier === "legend") requiredTokens = 10;
+
+  // 2. 檢查球探勳章
+  const currentTokens = gameState.scoutTokens !== undefined ? gameState.scoutTokens : 3;
+  if (currentTokens < requiredTokens) {
+    showToast(`⚠️ 球會資金不足！派遣此級別需要 ${requiredTokens} 枚勳章（目前擁有 ${currentTokens} 枚）。請先至「董事會任務中心」完成任務領取！`);
+    return;
+  }
+
+  // 扣除貨幣
+  gameState.scoutTokens = currentTokens - requiredTokens;
+  updateHeaderUI();
+
+  // 觸發每日任務
+  if (gameState.dailyTasks) {
+    const dailyScout = gameState.dailyTasks.find(t => t.id === "daily_scout");
+    if (dailyScout && !dailyScout.claimed) {
+      dailyScout.progress = 1;
+    }
+  }
+
+  let minOvr = 58, maxOvr = 68, minPot = 72;
+  let tierLabel = "🌱 本土青訓璞玉 (消耗 1 枚勳章)";
+  if (tier === "europe") {
+    minOvr = 64; maxOvr = 72; minPot = 82;
+    tierLabel = "🌍 歐洲高潛天才 (消耗 3 枚勳章)";
+  } else if (tier === "legend") {
+    minOvr = 68; maxOvr = 76; minPot = 88;
+    tierLabel = "⭐ 世界級球王胚子 (消耗 10 枚勳章)";
+  }
+
+  const positions = ["GK", "DF", "MF", "FW"];
+  const scoutedPos = positions[randomInt(0, positions.length - 1)];
+  const candidate = createSinglePlayer(scoutedPos, minOvr, maxOvr, minPot, null, null, randomInt(16, 18));
+
+  // 16~18 歲未成熟小將，身價與簽約金合理化防刷錢
+  candidate.signingFee = candidate.ovr * 650;
+  candidate.wage = Math.round(candidate.ovr * 90);
+  candidate.scouted = true;
+  if (typeof generateFMAttributes === "function") {
+    candidate.attributes = generateFMAttributes(candidate.ovr, candidate.pos);
+  }
+
+  currentScoutedCandidate = candidate;
+
+  const resultArea = document.getElementById("scout-result-area");
+  if (resultArea) {
+    const photo = typeof getPlayerAvatarSrc === "function" ? getPlayerAvatarSrc(candidate) : "";
+    const posColor = candidate.pos === 'GK' ? '#eab308' : candidate.pos === 'DF' ? '#3b82f6' : candidate.pos === 'MF' ? '#10b981' : '#ef4444';
+    const potDisplayRange = `${Math.max(candidate.ovr, candidate.pot - 3)} ~ ${Math.min(99, candidate.pot + 3)}`;
+
+    resultArea.innerHTML = `
+      <div style="background: rgba(255,255,255,0.04); border: 1px solid var(--accent-gold); border-radius: 12px; padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px;">
+          <span class="badge-pos" style="background: ${posColor}; color: #fff;">${candidate.detailPos || candidate.pos} · ${candidate.age}歲</span>
+          <span style="color: var(--accent-gold); font-weight: 800; font-size: 13px;">評級：${tierLabel}</span>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 14px; margin-bottom: 14px;">
+          <div style="width: 54px; height: 54px; border-radius: 50%; overflow: hidden; border: 2px solid var(--accent-gold); background: #111; flex-shrink: 0;">
+            <img src="${photo}" style="width: 100%; height: 100%; object-fit: cover;" />
+          </div>
+          <div>
+            <div style="font-size: 18px; font-weight: 800; color: #fff;">${candidate.name}</div>
+            <div style="font-size: 12px; color: var(--accent-purple); margin-top: 2px;">專屬特技：${candidate.trait}</div>
+          </div>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; background: rgba(0,0,0,0.35); padding: 10px; border-radius: 8px; margin-bottom: 14px; font-size: 12px; text-align: center;">
+          <div>
+            <div style="color: var(--text-muted); font-size: 10px;">當前即戰力</div>
+            <div style="font-size: 15px; font-weight: 800; color: var(--accent-gold);">${candidate.ovr}</div>
+          </div>
+          <div>
+            <div style="color: var(--text-muted); font-size: 10px;">預估天賦潛力</div>
+            <div style="font-size: 14px; font-weight: 800; color: var(--accent-green);">${potDisplayRange}</div>
+          </div>
+          <div>
+            <div style="color: var(--text-muted); font-size: 10px;">簽約加盟金</div>
+            <div style="font-size: 15px; font-weight: 800; color: #38bdf8;">$${candidate.signingFee.toLocaleString()}</div>
+          </div>
+        </div>
+
+        <div style="display: flex; gap: 8px;">
+          <button class="btn btn-primary" style="flex: 2; padding: 10px;" onclick="confirmSignScoutedPlayer()">
+            ✍️ 支付簽約金並簽約加盟
+          </button>
+          <button class="btn btn-secondary" style="flex: 1; padding: 10px;" onclick="openPlayerModal('${candidate.id}')">
+            📊 檢視詳細能力
+          </button>
+        </div>
+      </div>
+    `;
+  }
+
+  showToast(`🔭 考察完畢！消耗了 ${requiredTokens > 0 ? requiredTokens + ' 枚勳章與 ' : ''}$${cost.toLocaleString()}！`);
+}
+
+// 確認簽約加盟 (此時正式揭曉真實確切潛力)
+function confirmSignScoutedPlayer() {
+  if (!currentScoutedCandidate) return;
+  const player = currentScoutedCandidate;
+
+  if (gameState.cash < player.signingFee) {
+    showToast("⚠️ 球會資金不足以支付此簽約金！");
+    return;
+  }
+
+  gameState.cash -= player.signingFee;
+  delete player.signingFee;
+
+  player.ownerClub = gameState.custom.club;
+  player.isStarter = false;
+  player.starter = false;
+  player.contractExpiry = `${gameState.currentYear + 3}.06.30`;
+  player.contractPatience = 3;
+  player.scouted = true;
+
+  // 正式納入球隊名冊
+  gameState.squad.push(player);
+  currentScoutedCandidate = null;
+
+  const resultArea = document.getElementById("scout-result-area");
+  if (resultArea) {
+    resultArea.innerHTML = `
+      <div style="text-align: center; padding: 36px 16px; color: var(--accent-green); background: rgba(0,230,118,0.06); border: 1px solid rgba(0,230,118,0.3); border-radius: 12px;">
+        <div style="font-size: 32px; margin-bottom: 8px;">🎉</div>
+        <div style="font-size: 16px; font-weight: bold; color: #fff;">簽約加盟成功！</div>
+        <div style="font-size: 12px; color: var(--text-muted); margin-top: 4px;">
+          ${player.name} (${player.detailPos || player.pos} · 評分 ${player.ovr}) 已正式加入一隊！確切天賦潛力正式解鎖為：<b style="color: var(--accent-gold); font-size: 14px;">POT ${player.pot}</b>！
+        </div>
+      </div>
+    `;
+  }
+
+  updateHeaderUI();
+  if (typeof renderSquad === "function") renderSquad();
+  if (typeof renderGlobalMarket === "function") renderGlobalMarket();
+
+  showToast(`🎉 ${player.name} 加盟！確切潛力值解鎖：${player.pot}！`);
+}
+/* =========================================================================
+   任務中心 (Objectives & Scout Medals Center)
+   ========================================================================= */
+
+function renderTasksTab() {
+  const container = document.getElementById("tasks-container");
+  if (!container || !gameState.tasks) return;
+
+  // Render Daily Tasks
+  let dailyTasksHtml = "";
+  if (gameState.dailyTasks) {
+    dailyTasksHtml = gameState.dailyTasks.map(t => {
+      const isReady = t.progress >= t.target && !t.claimed;
+      const isDone = t.claimed;
+      const pct = Math.min(100, Math.round((t.progress / t.target) * 100));
+
+      return `
+        <div class="task-card-item" style="background: rgba(0, 230, 118, 0.03); border: 1px solid ${isReady ? 'var(--accent-gold)' : 'var(--border-glass)'}; border-left: 4px solid var(--accent-green); border-radius: 12px; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 8px; flex-wrap: wrap;">
+          <div style="flex: 1; min-width: 200px;">
+            <div style="font-weight: bold; color: #fff; font-size: 14px; margin-bottom: 4px;">${t.title}</div>
+            <div style="font-size: 11px; color: var(--text-muted); margin-bottom: 6px;">${t.desc}</div>
+            <div style="font-size: 11px; color: ${isReady ? 'var(--accent-gold)' : 'var(--text-muted)'}; font-weight: bold;">
+              進度: ${t.progress} / ${t.target}
+            </div>
+          </div>
+          <div style="text-align: right;">
+            ${isDone ? `
+              <button class="btn btn-secondary" style="font-size: 10px; padding: 5px 10px; opacity: 0.6;" disabled>✓ 已完成</button>
+            ` : isReady ? `
+              <button class="btn btn-primary" style="font-size: 10px; padding: 5px 12px;" onclick="claimDailyTaskReward('${t.id}')">🎁 領取 1 勳章</button>
+            ` : `
+              <button class="btn btn-secondary" style="font-size: 10px; padding: 5px 10px; opacity: 0.5;" disabled>進行中</button>
+            `}
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  const weeklyTasks = gameState.tasks.filter(t => t.type === "weekly");
+  const milestoneTasks = gameState.tasks.filter(t => t.type === "milestone");
+
+  const renderTaskCard = (t) => {
+    const isReady = t.progress >= t.target && !t.claimed;
+    const isDone = t.claimed;
+    const pct = Math.min(100, Math.round((t.progress / t.target) * 100));
+
+    return `
+      <div class="task-card-item" style="background: rgba(255, 255, 255, 0.03); border: 1px solid ${isReady ? 'var(--accent-gold)' : 'var(--border-glass)'}; border-radius: 12px; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; gap: 14px; margin-bottom: 12px; flex-wrap: wrap;">
+        <div style="flex: 1; min-width: 220px;">
+          <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px;">
+            <span class="task-card-title">${t.title}</span>
+            <span style="font-size: 11px; padding: 2px 8px; border-radius: 4px; font-weight: bold; ${t.type === 'weekly' ? 'background: rgba(0,230,118,0.15); color: var(--accent-green);' : 'background: rgba(179,136,255,0.15); color: var(--accent-purple);'}">
+              ${t.type === 'weekly' ? '每週賽程任務' : '賽季里程碑成就'}
+            </span>
+          </div>
+          <div style="font-size: 12px; color: var(--text-muted); margin-bottom: 8px;">${t.desc}</div>
+
+          <!-- 進度條 -->
+          <div style="display: flex; align-items: center; gap: 10px; max-width: 320px;">
+            <div style="flex: 1; height: 6px; background: rgba(255,255,255,0.08); border-radius: 3px; overflow: hidden;">
+              <div style="width: ${pct}%; height: 100%; background: ${isDone ? '#64748b' : 'var(--accent-green)'}; transition: width 0.3s;"></div>
+            </div>
+            <span style="font-size: 11px; color: ${isReady ? 'var(--accent-gold)' : 'var(--text-muted)'}; font-weight: bold;">
+              ${t.progress} / ${t.target}
+            </span>
+          </div>
+        </div>
+
+        <div style="display: flex; align-items: center; gap: 14px;">
+          <div style="text-align: right;">
+            <div style="font-size: 10px; color: var(--text-muted);">完成獎勵</div>
+            <div style="font-size: 13px; color: var(--accent-gold); font-weight: 800;">
+              🎖️ x${t.rewardTokens} + $${t.rewardCash.toLocaleString()}
+            </div>
+          </div>
+          <div>
+            ${isDone ? `
+              <button class="btn btn-secondary" style="font-size: 11px; padding: 7px 14px; opacity: 0.6;" disabled>
+                ✓ 已領取
+              </button>
+            ` : isReady ? `
+              <button class="btn btn-primary" style="font-size: 11px; padding: 7px 16px; box-shadow: 0 0 12px rgba(255,209,92,0.4);" onclick="claimTaskReward('${t.id}')">
+                🎁 領取獎勵！
+              </button>
+            ` : `
+              <button class="btn btn-secondary" style="font-size: 11px; padding: 7px 14px; opacity: 0.5;" disabled>
+                進行中 (${pct}%)
+              </button>
+            `}
+          </div>
+        </div>
+      </div>
+    `;
+  };
+
+  const completedDailies = gameState.weeklyDailyCompleted || 0;
+
+  container.innerHTML = `
+    <div>
+      <div style="background: rgba(255, 209, 92, 0.08); border: 1px solid rgba(255, 209, 92, 0.3); border-radius: 12px; padding: 14px 18px; display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; flex-wrap: wrap; gap: 12px;">
+        <div style="display: flex; align-items: center; gap: 12px;">
+          <span style="font-size: 32px;">🎖️</span>
+          <div>
+            <div style="font-size: 11px; color: var(--text-muted); text-transform: uppercase;">當前持有頂級球探勳章</div>
+            <div style="font-size: 22px; font-weight: 800; color: var(--accent-gold);">${gameState.scoutTokens || 0} 枚</div>
+          </div>
+        </div>
+        <div style="font-size: 12px; color: #cbd5e1; max-width: 480px; line-height: 1.4;">
+          💡 <b>球探指南：</b>球探勳章是派遣專業球探與傳奇總監的唯一憑證，現在所有級別的球探都已調整為<b>純勳章解鎖</b>，全面考驗你的青訓和戰術能力！
+        </div>
+      </div>
+
+      <!-- 每日任務區 -->
+      <div style="margin-bottom: 24px; background: rgba(0, 230, 118, 0.05); border: 1px solid rgba(0, 230, 118, 0.2); border-radius: 12px; padding: 16px;">
+        <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; flex-wrap: wrap; gap: 10px;">
+          <div style="font-size: 15px; font-weight: 800; color: var(--accent-green);">📅 每日訓練與考察任務 (每星期隨聯賽刷新)</div>
+          <div style="display: flex; align-items: center; gap: 12px;">
+            <div style="font-size: 11px; color: var(--accent-gold); font-weight: bold; background: rgba(255,209,92,0.15); padding: 4px 10px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px;">
+              <span>本星期已累計完成: <b>${completedDailies} / 5</b></span>
+              <div style="width: 80px; height: 6px; background: rgba(255,255,255,0.15); border-radius: 3px; overflow: hidden; display: inline-block; margin-left: 6px; vertical-align: middle;">
+                <div style="width: \${Math.min(100, (completedDailies / 5) * 100)}%; height: 100%; background: var(--accent-green); transition: width 0.3s;"></div>
+              </div>
+            </div>
+            <span style="font-size: 11px; color: var(--accent-gold); font-weight: bold;">(滿 5 個獲得額外 🎖️x3 獎勵)</span>
+          </div>
+        </div>
+        <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 10px;">
+          ${dailyTasksHtml}
+        </div>
+      </div>
+
+      <div style="margin-bottom: 20px;">
+        <div style="font-size: 14px; font-weight: 800; color: #fff; margin-bottom: 12px;">📅 每週聯賽動態任務</div>
+        ${weeklyTasks.map(renderTaskCard).join("")}
+      </div>
+
+      <div>
+        <div style="font-size: 14px; font-weight: 800; color: #fff; margin-bottom: 12px;">🏆 100個長期挑戰里程碑成就 (滾動查看高難度任務)</div>
+        <div style="max-height: 500px; overflow-y: auto; padding-right: 6px; display: flex; flex-direction: column; gap: 4px;">
+          ${milestoneTasks.map(renderTaskCard).join("")}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function claimDailyTaskReward(taskId) {
+  const t = gameState.dailyTasks.find(x => x.id === taskId);
+  if (!t || t.progress < t.target || t.claimed) return;
+
+  t.claimed = true;
+  gameState.scoutTokens = (gameState.scoutTokens || 0) + 1;
+  gameState.weeklyDailyCompleted = (gameState.weeklyDailyCompleted || 0) + 1;
+
+  updateHeaderUI();
+  renderTasksTab();
+  showToast(`🎉 每日任務【${t.title}】完成！領取 1 枚球探勳章！`);
+}
+
+function checkRosterBeforeMatch() {
+  // 檢查正選人數是否足夠 (例如必須有 11 人)
+  const activePlayersCount = gameState.roster.filter(p => p.isStarting).length;
+
+  if (activePlayersCount < 11) {
+    // 使用你自訂的美化 Modal 提示，而非原生 alert
+    showToast("⚠️ 你的正選陣容不足 11 人！請先到「戰術板」排好陣容再開始比賽。", "error");
+    switchTab('tactics'); // 自動切換到戰術板分頁
+    return false;
+  }
+  return true;
+}
+
+function initMilestoneAndDailyTasks() {
+  // Keep the 3 weekly tasks
+  gameState.tasks = [
+    { id: "first_win", type: "weekly", title: "旗開得勝", desc: "在聯賽正式比賽中取得勝仗", progress: 0, target: 1, rewardTokens: 1, rewardCash: 8000, claimed: false },
+    { id: "clean_sheet", type: "weekly", title: "鋼鐵防線", desc: "在聯賽中完成零封（失球為 0）", progress: 0, target: 1, rewardTokens: 1, rewardCash: 5000, claimed: false },
+    { id: "field_youth", type: "weekly", title: "提拔青年軍", desc: "派出至少 1 名青訓學徒或預備隊小將正選出賽", progress: 0, target: 1, rewardTokens: 1, rewardCash: 6000, claimed: false }
+  ];
+
+  // Add Daily Tasks tracking
+  gameState.dailyTasks = [
+    { id: "daily_train", type: "daily", title: "🌞 每日特訓", desc: "進行至少 1 次球員專項訓練", progress: 0, target: 1, claimed: false },
+    { id: "daily_scout", type: "daily", title: "🌞 每日考察", desc: "派遣球探或考察 1 名球員", progress: 0, target: 1, claimed: false },
+    { id: "daily_deal", type: "daily", title: "🌞 每日洽談", desc: "提出 1 次合約續約或轉會報價", progress: 0, target: 1, claimed: false }
+  ];
+  gameState.weeklyDailyCompleted = 0; // completed daily tasks count this week
+
+  // Generate 100 high-difficulty milestone tasks programmatically!
+
+  // 1. Wins Milestones (15 tasks)
+  for (let i = 1; i <= 15; i++) {
+    const targetWins = i * 2 + 1;
+    gameState.tasks.push({
+      id: `milestone_wins_${i}`,
+      type: "milestone",
+      title: `🏆 凱旋豪強 Vol.${i}`,
+      desc: `在聯賽中累計贏得 ${targetWins} 場勝仗 (極限挑戰)`,
+      progress: 0,
+      target: targetWins,
+      rewardTokens: Math.floor(i * 1.5) + 1,
+      rewardCash: targetWins * 10000,
+      claimed: false
+    });
+  }
+
+  // 2. Goals Scored Milestones (15 tasks)
+  for (let i = 1; i <= 15; i++) {
+    const targetGoals = i * 6;
+    gameState.tasks.push({
+      id: `milestone_goals_${i}`,
+      type: "milestone",
+      title: `⚽ 進球狂魔 Vol.${i}`,
+      desc: `在聯賽中累計攻入 ${targetGoals} 個進球 (極限挑戰)`,
+      progress: 0,
+      target: targetGoals,
+      rewardTokens: Math.floor(i * 1.2) + 1,
+      rewardCash: targetGoals * 5000,
+      claimed: false
+    });
+  }
+
+  // 3. Clean Sheets Milestones (15 tasks)
+  for (let i = 1; i <= 15; i++) {
+    const targetClean = i * 2;
+    gameState.tasks.push({
+      id: `milestone_cleans_${i}`,
+      type: "milestone",
+      title: `🧤 零封鐵閘 Vol.${i}`,
+      desc: `在聯賽中累計零封對手 ${targetClean} 場 (極限挑戰)`,
+      progress: 0,
+      target: targetClean,
+      rewardTokens: Math.floor(i * 1.5) + 2,
+      rewardCash: targetClean * 12000,
+      claimed: false
+    });
+  }
+
+  // 4. Reputation Milestones (15 tasks)
+  for (let i = 1; i <= 15; i++) {
+    const targetRep = 1200 + i * 800;
+    gameState.tasks.push({
+      id: `milestone_rep_${i}`,
+      type: "milestone",
+      title: `⭐ 聲名大噪 Vol.${i}`,
+      desc: `球隊球迷聲望達到 ${targetRep} 點 (頂端名望)`,
+      progress: 0,
+      target: targetRep,
+      rewardTokens: Math.floor(i * 2) + 3,
+      rewardCash: i * 30000,
+      claimed: false
+    });
+  }
+
+  // 5. Cash Earned Milestones (15 tasks)
+  for (let i = 1; i <= 15; i++) {
+    const targetCash = 300000 + i * 250000;
+    gameState.tasks.push({
+      id: `milestone_cash_${i}`,
+      type: "milestone",
+      title: `💰 巨賈球會 Vol.${i}`,
+      desc: `球會可用資金達到 $${targetCash.toLocaleString()}`,
+      progress: 0,
+      target: targetCash,
+      rewardTokens: Math.floor(i * 1.5) + 2,
+      rewardCash: 10000,
+      claimed: false
+    });
+  }
+
+  // 6. Youth Roster Milestones (13 tasks)
+  for (let i = 1; i <= 13; i++) {
+    const targetYouth = i + 1;
+    gameState.tasks.push({
+      id: `milestone_youth_${i}`,
+      type: "milestone",
+      title: `🌱 青年近衛軍 Vol.${i}`,
+      desc: `從青訓學院成功提拔簽約 ${targetYouth} 名職業新秀`,
+      progress: 0,
+      target: targetYouth,
+      rewardTokens: Math.floor(i * 1.2) + 1,
+      rewardCash: targetYouth * 8000,
+      claimed: false
+    });
+  }
+
+  // 7. Facilities Upgrade Milestones (12 tasks)
+  for (let i = 1; i <= 12; i++) {
+    const targetUpgrades = i + 1;
+    gameState.tasks.push({
+      id: `milestone_facilities_${i}`,
+      type: "milestone",
+      title: `🏗️ 帝國基建 Vol.${i}`,
+      desc: `累計升級球會設施達到 ${targetUpgrades} 次`,
+      progress: 0,
+      target: targetUpgrades,
+      rewardTokens: Math.floor(i * 1.5) + 2,
+      rewardCash: targetUpgrades * 15000,
+      claimed: false
+    });
+  }
+}
+function claimTaskReward(taskId) {
+  const t = gameState.tasks.find(x => x.id === taskId);
+  if (!t || t.progress < t.target || t.claimed) return;
+
+  t.claimed = true;
+  gameState.scoutTokens = (gameState.scoutTokens || 0) + t.rewardTokens;
+  gameState.cash += t.rewardCash;
+
+  updateHeaderUI();
+  renderTasksTab();
+  showToast(`🎉 成功領取【${t.title}】獎勵：🎖️ 球探勳章 x${t.rewardTokens} + $${t.rewardCash.toLocaleString()}！`);
+}
+
+// 頁籤切換支援任務中心
+if (typeof switchTab === "function") {
+  const prevSwitch = switchTab;
+  switchTab = function (tabId) {
+    prevSwitch(tabId);
+    if (tabId === "tab-tasks") {
+      renderTasksTab();
+    }
+  };
+}
+
+/* =========================================================================
+   建議 1: 隨機突發事件與票價定價權控制
+   ========================================================================= */
+
+function triggerRandomEvent() {
+  const modal = document.getElementById("event-modal");
+  const title = document.getElementById("event-title");
+  const desc = document.getElementById("event-desc");
+  const choices = document.getElementById("event-choices");
+  if (!modal || !desc || !choices) return;
+
+  const events = [
+    {
+      title: "💧 訓練中心水管爆裂！",
+      desc: "球會訓練中心突然發生嚴重漏水，部分器械進水受損！如果不花費 $10,000 緊急搶修，接下來兩週所有球員的專項加練效率將暴跌 50%！",
+      choices: [
+        {
+          text: "💰 花費 $10,000 進行搶修",
+          action: () => {
+            if (gameState.cash >= 10000) {
+              gameState.cash -= 10000;
+              updateHeaderUI();
+              showToast("🔧 修復完畢！訓練效率完好如初！");
+              modal.style.display = "none";
+            } else {
+              showToast("⚠️ 球會資金不足以支付搶修費用！");
+            }
+          }
+        },
+        {
+          text: "❌ 暫不修復（降低兩週訓練效率 50%）",
+          action: () => {
+            gameState.leakageWeeks = 2;
+            showToast("⚠️ 訓練效率降低 50%，持續 2 週！");
+            modal.style.display = "none";
+          }
+        }
+      ]
+    },
+    {
+      title: "🌱 主場草皮維護不善！",
+      desc: "由於最近天氣驟變，主場草皮保養不當，導致 1 名主力在訓練中輕微絆倒受傷！體力瞬間降至 50%！",
+      choices: [
+        {
+          text: "😞 接受事實（將其下放並調度輪換）",
+          action: () => {
+            const starters = gameState.squad.filter(p => p.isStarter);
+            if (starters.length > 0) {
+              const unlucky = starters[Math.floor(Math.random() * starters.length)];
+              unlucky.energy = 50;
+              if (unlucky.attributes) unlucky.attributes.stamina = Math.max(1, unlucky.attributes.stamina - 2);
+              showToast(`🤕 【${unlucky.name}】體力降至 50%！`);
+            }
+            modal.style.display = "none";
+          }
+        }
+      ]
+    }
+  ];
+
+  const ev = events[Math.floor(Math.random() * events.length)];
+  title.innerText = ev.title;
+  desc.innerText = ev.desc;
+
+  choices.innerHTML = ev.choices.map((c, idx) => `
+    <button class="btn btn-primary" style="width: 100%; padding: 12px; font-size: 13px;" id="btn-choice-${idx}">${c.text}</button>
+  `).join("");
+
+  ev.choices.forEach((c, idx) => {
+    document.getElementById(`btn-choice-${idx}`).onclick = c.action;
+  });
+
+  modal.style.display = "flex";
+}
+
+function setPricingMode(mode) {
+  gameState.pricingMode = mode;
+  showToast(`🎫 球票定價權已調整為：${mode === 'high' ? '🎟️ 高定價' : '🎫 平民定價'}`);
+  renderFacilities();
+}
+
+/* =========================================================================
+   建議 2: 醫療中心傷病康復診所
+   ========================================================================= */
+
+function healPlayerClinic(playerId) {
+  const p = gameState.squad.find(item => item.id === playerId);
+  if (!p) return;
+
+  const cost = 5000;
+  if (gameState.cash < cost) {
+    showToast(`⚠️ 球會資金不足以支付康復費 (需 $${cost.toLocaleString()})！`);
+    return;
+  }
+
+  gameState.cash -= cost;
+  p.energy = 100;
+  updateHeaderUI();
+  renderSquad();
+  openPlayerModal(playerId);
+  showToast(`🏥 【${p.name}】已在加急康復診所完全治癒！體力瞬間回滿 100%！`);
+}
+
+/* =========================================================================
+   建議 3: 職員聘用系統邏輯
+   ========================================================================= */
+
+function renderStaff() {
+  const marketList = document.getElementById("staff-market-list");
+  const hiredList = document.getElementById("staff-hired-list");
+  const limitEl = document.getElementById("staff-limit-badge");
+  if (!marketList || !hiredList) return;
+
+  const trainingLvl = gameState.facilities.find(f => f.id === "training").level;
+  const staffLimit = trainingLvl; // 訓練中心等級即教練限制上限
+
+  if (limitEl) {
+    limitEl.innerText = `職員限制：${gameState.staff.length} / ${staffLimit} 名`;
+  }
+
+  // Render hired list
+  if (gameState.staff.length === 0) {
+    hiredList.innerHTML = `<div style="text-align: center; color: var(--text-muted); font-size: 11px; padding: 20px 0;">目前尚未僱用任何職員，球隊各屬性維持基準。</div>`;
+  } else {
+    hiredList.innerHTML = gameState.staff.map(s => `
+      <div style="background: rgba(0,230,118,0.06); border: 1px solid var(--accent-green); border-radius: 8px; padding: 10px; display: flex; justify-content: space-between; align-items: center; gap: 8px;">
+        <div>
+          <div style="font-weight: bold; color: #fff; font-size: 12px;">${s.name} (${s.star}★)</div>
+          <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">${s.desc}</div>
+          <div style="font-size: 11px; color: var(--accent-gold); margin-top: 2px;">每週週薪: $${s.wage.toLocaleString()}</div>
+        </div>
+        <button class="btn btn-secondary" style="font-size: 10px; padding: 4px 8px; color: var(--accent-red); border-color: var(--accent-red);" onclick="fireStaff('${s.id}')">解僱</button>
+      </div>
+    `).join("");
+  }
+
+  // Render market list (exclude hired)
+  const availableMarket = gameState.staffMarket.filter(m => !gameState.staff.some(s => s.id === m.id));
+  if (availableMarket.length === 0) {
+    marketList.innerHTML = `<div style="text-align: center; color: var(--text-muted); font-size: 11px; padding: 20px 0;">所有專業職員已被全部聘請入隊！</div>`;
+  } else {
+    marketList.innerHTML = availableMarket.map(s => `
+      <div style="background: rgba(255,255,255,0.02); border: 1px solid var(--border-glass); border-radius: 8px; padding: 10px; display: flex; justify-content: space-between; align-items: center; gap: 12px;">
+        <div>
+          <div style="font-weight: bold; color: #fff; font-size: 12px;">${s.name} <span style="color: var(--accent-gold); font-size: 11px;">${s.star}★</span></div>
+          <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">${s.desc}</div>
+          <div style="font-size: 11px; color: var(--accent-gold); margin-top: 2px;">週薪定價: <b>$${s.wage.toLocaleString()}/週</b></div>
+        </div>
+        <button class="btn btn-primary" style="font-size: 11px; padding: 6px 12px;" onclick="hireStaff('${s.id}')">聘用 ✍️</button>
+      </div>
+    `).join("");
+  }
+}
+
+function hireStaff(id) {
+  const trainingLvl = gameState.facilities.find(f => f.id === "training").level;
+  if (gameState.staff.length >= trainingLvl) {
+    showToast(`⚠️ 職員已達上限 (${trainingLvl}人)！請先升級「頂級訓練中心」以解鎖教練位！`);
+    return;
+  }
+
+  const s = gameState.staffMarket.find(x => x.id === id);
+  if (!s) return;
+
+  gameState.staff.push(s);
+  updateHeaderUI();
+  renderStaff();
+  showToast(`🤝 成功聘請【${s.name}】！Passive 特性已正式實時激活！`);
+}
+
+function fireStaff(id) {
+  gameState.staff = gameState.staff.filter(x => x.id !== id);
+  updateHeaderUI();
+  renderStaff();
+  showToast("💔 已成功解除職員勞動合約。");
+}
+
+/* =========================================================================
+   建議 4: 商業版圖 (Megastore / Food Court / Museum)
+   ========================================================================= */
+
+function renderCommercial() {
+  const container = document.getElementById("commercial-container");
+  if (!container) return;
+
+  container.innerHTML = gameState.commercial.map(c => {
+    const isBuilt = c.level > 0;
+    const cost = c.cost;
+    const stadiumLvl = gameState.facilities.find(f => f.id === "stadium").level;
+
+    let weeklyIncomeDesc = "";
+    if (c.id === "megastore") {
+      const inc = gameState.reputation * 4 * Math.max(1, c.level);
+      weeklyIncomeDesc = `每週被動收入: <b style="color: var(--accent-gold);">$${inc.toLocaleString()}</b> (聲望 x 4 x 等級)`;
+    } else if (c.id === "foodcourt") {
+      const inc = stadiumLvl * 4000 * Math.max(1, c.level);
+      weeklyIncomeDesc = `每週被動收入: <b style="color: var(--accent-gold);">$${inc.toLocaleString()}</b> (容量等級 x $4,000 x 等級)`;
+    } else if (c.id === "museum") {
+      const inc = 100 * Math.max(1, c.level);
+      weeklyIncomeDesc = `每週聲望增加: <b style="color: var(--accent-green);">+${inc.toLocaleString()} ★</b> (100 x 等級)`;
+    }
+
+    return `
+      <div class="facility-card" style="background: rgba(255, 255, 255, 0.02); border: 1px solid var(--border-glass); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; justify-content: space-between;">
+        <div>
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
+            <div style="font-weight: 700; color: #fff;">${c.name}</div>
+            <span class="badge-pos" style="background: ${isBuilt ? 'rgba(0,230,118,0.15)' : 'rgba(255,255,255,0.06)'}; color: ${isBuilt ? 'var(--accent-green)' : 'var(--text-muted)'};">
+              ${isBuilt ? `Lv.${c.level}` : '未建造'}
+            </span>
+          </div>
+          <p style="font-size: 11px; color: var(--text-muted); line-height: 1.4; margin-bottom: 8px;">${c.desc}</p>
+          ${isBuilt ? `<div style="font-size: 11px; margin-bottom: 12px;">${weeklyIncomeDesc}</div>` : ''}
+        </div>
+        <button class="btn ${isBuilt ? 'btn-secondary' : 'btn-primary'}" style="width: 100%; font-size: 11px; padding: 6px 12px;" onclick="upgradeCommercial('${c.id}')">
+          ${isBuilt ? `升級商店 ($${cost.toLocaleString()})` : `建造副業 ($${cost.toLocaleString()})`}
+        </button>
+      </div>
+    `;
+  }).join("");
+}
+
+function upgradeCommercial(id) {
+  const c = gameState.commercial.find(x => x.id === id);
+  if (!c) return;
+
+  if (gameState.cash < c.cost) {
+    showToast(`⚠️ 球會資金不足以進行商業投資 (需 $${c.cost.toLocaleString()})！`);
+    return;
+  }
+
+  gameState.cash -= c.cost;
+  c.level++;
+  c.cost = Math.round(c.cost * 1.5);
+
+  updateHeaderUI();
+  renderCommercial();
+  showToast(`🏗️ 【${c.name}】成功擴大版圖！目前等級為 Lv.${c.level}！`);
+}
+
+
+// ✅ 1. 財政損益明細彈窗
+function openFinanceModal() {
+  const totalWages = gameState.roster.reduce((sum, p) => sum + (p.wage || 0), 0);
+  const estMatchIncome = 25000 + (gameState.facilities?.stadium || 1) * 5000;
+  const netWeekly = estMatchIncome - totalWages;
+
+  const modalHtml = `
+        <div class="modal-overlay" id="finance-modal" onclick="if(event.target===this) this.remove()">
+            <div class="modal-card">
+                <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px;">
+                    <h3 style="margin:0;">💰 球會財政明細</h3>
+                    <button class="btn-secondary" onclick="document.getElementById('finance-modal').remove()">✕</button>
+                </div>
+                <div style="display:flex; flex-direction:column; gap:10px; font-size:14px;">
+                    <div style="display:flex; justify-content:space-between;">
+                        <span>目前可用資金</span>
+                        <strong style="color:#4ade80;">$${gameState.funds.toLocaleString()}</strong>
+                    </div>
+                    <div style="display:flex; justify-content:space-between;">
+                        <span>每週球員總薪資 (${gameState.roster.length}人)</span>
+                        <strong style="color:#f87171;">-$${totalWages.toLocaleString()}</strong>
+                    </div>
+                    <div style="display:flex; justify-content:space-between;">
+                        <span>預估每週主場/商業收入</span>
+                        <strong style="color:#60a5fa;">+$${estMatchIncome.toLocaleString()}</strong>
+                    </div>
+                    <hr style="border-color:rgba(255,255,255,0.1); margin:4px 0;">
+                    <div style="display:flex; justify-content:space-between; font-size:15px;">
+                        <span>預估每週淨收支</span>
+                        <strong style="color:${netWeekly >= 0 ? '#4ade80' : '#f87171'};">
+                            ${netWeekly >= 0 ? '+' : ''}$${netWeekly.toLocaleString()}
+                        </strong>
+                    </div>
+                </div>
+            </div>
+        </div>
+    `;
+  document.body.insertAdjacentHTML('beforeend', modalHtml);
+}
+
+// ✅ 2. 向對手球會收購球員
+function negotiateBuyOpponentPlayer(teamId, playerId) {
+  const oppTeam = gameState.leagueTeams.find(t => t.id === teamId);
+  if (!oppTeam || !oppTeam.squad) return;
+
+  const pIdx = oppTeam.squad.findIndex(p => p.id === playerId);
+  if (pIdx === -1) return;
+
+  const player = oppTeam.squad[pIdx];
+  const askingPrice = Math.round((player.value || 50000) * 1.25);
+
+  if (gameState.funds < askingPrice) {
+    alert(`資金不足！${oppTeam.name} 要求轉會費 $${askingPrice.toLocaleString()}，你目前只有 $${gameState.funds.toLocaleString()}。`);
+    return;
+  }
+
+  if (confirm(`確定以 $${askingPrice.toLocaleString()} 向 ${oppTeam.name} 收購 ${player.name} (${player.pos} / OVR ${player.ovr}) 嗎？`)) {
+    gameState.funds -= askingPrice;
+    oppTeam.squad.splice(pIdx, 1);
+    gameState.roster.push(player);
+
+    if (typeof updateUI === 'function') updateUI();
+    if (typeof renderLeagueTab === 'function') renderLeagueTab();
+    alert(`🎉 成功簽入 ${player.name}！`);
+  }
+}
+
+// ✅ 統一掃描並更新所有里程碑與每日任務進度
+function updateTaskProgress() {
+  if (!gameState.tasks || !Array.isArray(gameState.tasks)) return;
+
+  const stats = gameState.stats || {};
+  const totalWins = stats.wins || 0;
+  const totalGoals = stats.goalsFor || 0;
+  const maxFacilityLv = Math.max(
+    gameState.facilities?.training || 1,
+    gameState.facilities?.medical || 1,
+    gameState.facilities?.youth || 1,
+    gameState.facilities?.stadium || 1
+  );
+
+  gameState.tasks.forEach(task => {
+    if (task.completed) return;
+
+    // 根據動態生成嘅 ID 前綴自動對應進度
+    if (task.id.startsWith('milestone_wins_')) {
+      task.progress = totalWins;
+    } else if (task.id.startsWith('milestone_goals_')) {
+      task.progress = totalGoals;
+    } else if (task.id.startsWith('milestone_funds_')) {
+      task.progress = gameState.funds;
+    } else if (task.id.startsWith('milestone_facility_')) {
+      task.progress = maxFacilityLv;
+    } else if (task.id.startsWith('milestone_roster_')) {
+      task.progress = gameState.roster.length;
+    }
+
+    // 檢查是否達標
+    if (task.target && task.progress >= task.target) {
+      task.progress = task.target;
+      task.completed = true;
+      if (task.reward) {
+        gameState.funds += task.reward;
+      }
+    }
+  });
+
+  if (typeof renderTasksTab === 'function') renderTasksTab();
+}
+
+/* =========================================================================
+   12. localStorage 自動存檔、讀檔與重置系統
+   ========================================================================= */
+const SAVE_KEY = "football_club_sim_save_v1";
+
+function saveGame() {
+  if (!gameState || !gameState.squad || gameState.squad.length === 0) return;
+  try {
+    const payload = {
+      gameState: gameState,
+      currentFormationKey: typeof currentFormationKey !== "undefined" ? currentFormationKey : "4-3-3",
+      opponentsSquads: OPPONENTS_DATA.map(o => ({ id: o.id, squad: o.squad || [] })),
+      savedAt: Date.now()
+    };
+    localStorage.setItem(SAVE_KEY, JSON.stringify(payload));
+  } catch (e) {
+    console.warn("自動存檔失敗：", e);
+  }
+}
+
+function loadGame() {
+  const raw = localStorage.getItem(SAVE_KEY);
+  if (!raw) return false;
+
+  try {
+    const data = JSON.parse(raw);
+    if (!data || !data.gameState || !data.gameState.squad) return false;
+
+    gameState = data.gameState;
+
+    if (data.currentFormationKey && FORMATIONS[data.currentFormationKey]) {
+      currentFormationKey = data.currentFormationKey;
+      const sel = document.getElementById("formation-select");
+      if (sel) sel.value = currentFormationKey;
+    }
+
+    // 還原 19 隊對手球員名單
+    if (Array.isArray(data.opponentsSquads)) {
+      data.opponentsSquads.forEach(savedOpp => {
+        const target = OPPONENTS_DATA.find(o => o.id === savedOpp.id);
+        if (target) target.squad = savedOpp.squad || [];
+      });
+    }
+
+    // 切換畫面：隱藏開局彈窗，顯示主介面
+    const customModal = document.getElementById("custom-modal");
+    const mainUi = document.getElementById("main-ui");
+    if (customModal) customModal.style.display = "none";
+    if (mainUi) mainUi.style.display = "flex";
+
+    // 重新綁定球會名稱與刷新所有畫面
+    document.getElementById("display-club").innerText = gameState.custom.club;
+    document.getElementById("display-badge").innerText = gameState.custom.badge;
+    document.getElementById("league-table-title").innerText = `${gameState.custom.league} 即時積分榜`;
+
+    renderSquad();
+    renderScheduleTimeline();
+    renderLeagueTable();
+    renderOpponentsTab();
+    renderGlobalMarket();
+    renderFacilities();
+    renderYouthTab();
+    updateHeaderUI();
+    setupCurrentMatchUI();
+
+    showToast(`💾 已自動載入存檔：${gameState.custom.club}（第 ${gameState.currentRound} 週）`);
+    return true;
+  } catch (e) {
+    console.warn("讀取存檔失敗：", e);
+    return false;
+  }
+}
+
+function resetGameSave() {
+  if (!confirm("確定要清除現有進度並重新開局嗎？所有球會資料將會重置！")) return;
+  localStorage.removeItem(SAVE_KEY);
+  location.reload();
+}
+
+// 網頁載入時自動檢查並還原存檔
+window.addEventListener("DOMContentLoaded", () => {
+  loadGame();
+});
