@@ -2854,8 +2854,9 @@ function switchTab(tabId) {
   } else if (tabId === "tab-opponents") {
     renderOpponentsTab();
   } else if (tabId === "tab-market") {
-    if (tabId === "tab-finance" && typeof renderFinanceTab === "function") renderFinanceTab();
     renderGlobalMarket();
+  } else if (tabId === "tab-finance" && typeof renderFinanceTab === "function") {
+    renderFinanceTab();
   } else if (tabId === "tab-transfer-hub") {
     renderTransferHubTab();
   } else if (tabId === "tab-tasks") {
@@ -5058,6 +5059,22 @@ function generateWeeklyTransferRumors() {
 function renderTransferRumorsBox() {
   const box = document.getElementById("transfer-rumors-box");
   if (!box) return;
+  
+// 🛡️ 即時清理舊存檔殘留：踢走已加入我隊嘅「自由市場」假傳聞
+  if (Array.isArray(gameState.transferRumors)) {
+    const myIds = new Set([
+      ...(gameState.squad || []).map(p => p.id),
+      ...(gameState.reserves || []).map(p => p.id)
+    ]);
+    const freeIds = new Set((gameState.freeAgents || []).map(p => p.id));
+
+    gameState.transferRumors = gameState.transferRumors.filter(r => {
+      if (r.tag && r.tag.includes("自由市場")) {
+        return !myIds.has(r.playerId) && freeIds.has(r.playerId);
+      }
+      return true;
+    });
+  }
 
   if (!gameState.transferRumors || gameState.transferRumors.length === 0) {
     generateWeeklyTransferRumors();
