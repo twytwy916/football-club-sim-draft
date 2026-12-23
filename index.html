@@ -104,15 +104,16 @@
           onclick="switchTab('tab-match')">
           ⚔️ 前往本週比賽
         </button>
-        <button class="nav-tab active" onclick="switchTab('tab-squad')">👥 一隊主力</button>
-        <button class="nav-tab" onclick="switchTab('tab-youth')">🌱 青訓學院與預備隊</button>
-        <button class="nav-tab" onclick="switchTab('tab-transfer-hub')">💼 轉會與報價中心</button>
         <button class="nav-tab" onclick="switchTab('tab-match')">⚽ 賽事與日程表</button>
         <button class="nav-tab" onclick="switchTab('tab-table')">🏆 聯賽積分榜</button>
-        <button class="nav-tab" onclick="switchTab('tab-opponents')">🛡️ 聯賽各隊特色</button>
+        <button class="nav-tab active" onclick="switchTab('tab-squad')">👥 一隊主力</button>
+        <button class="nav-tab" onclick="switchTab('tab-youth')">🌱 青訓學院與預備隊</button>
         <button class="nav-tab" onclick="switchTab('tab-scout')">🔭 派遣專業球探</button>
-        <button class="nav-tab" onclick="switchTab('tab-tasks')">🎯 董事會任務中心</button>
+        <button class="nav-tab" onclick="switchTab('tab-transfer-hub')">💼 轉會與報價中心</button>
         <button class="nav-tab" onclick="switchTab('tab-market')">🌐 球員市場與自由身</button>
+        <button class="nav-tab" onclick="switchTab('tab-opponents')">🛡️ 聯賽各隊特色</button>
+        <button class="nav-tab" onclick="switchTab('tab-tasks')">🎯 董事會任務中心</button>
+        <button class="nav-tab" onclick="switchTab('tab-finance')">💵 球隊經濟</button>
         <button class="nav-tab" onclick="switchTab('tab-facilities')">🏢 設施擴建</button>
       </nav>
 
@@ -434,7 +435,7 @@
                 符合條件：0 名球員
               </div>
             </div>
-            
+
             <!-- ✅ 新增：轉會市場實時新聞與傳聞滾動欄 -->
             <div id="transfer-rumors-box" style="margin-bottom: 16px;"></div>
 
@@ -489,7 +490,19 @@
           </div>
         </section>
 
+        <!-- ✅ 貼喺 </main> 上面：球隊經濟分頁 -->
+        <section id="tab-finance" class="tab-pane">
+          <div class="card">
+            <div class="card-header">
+              <span class="card-title">💵 球隊經濟與財政總覽</span>
+              <span style="font-size: 12px; color: var(--text-muted);">收支結構分析 · 資金走勢圖 · 二次分成條款買斷</span>
+            </div>
+            <div id="finance-dashboard-root"></div>
+          </div>
+        </section>
+
       </main>
+
     </div>
 
     <!-- 球會財政狀況詳細彈窗 -->

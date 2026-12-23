@@ -2584,7 +2584,8 @@ function finishMatch(userGoals, oppGoals) {
   setupCurrentMatchUI();
 
   // 喺 finishMatch() 最後加入：
-  updateTaskProgress(); if (typeof updateWeeklyPlayerFormAndValues === "function") {
+  updateTaskProgress(); if (typeof recordWeeklyFinanceSnapshot === "function") recordWeeklyFinanceSnapshot();
+  if (typeof updateWeeklyPlayerFormAndValues === "function") {
     updateWeeklyPlayerFormAndValues(userGoals, oppGoals);
   }
   if (typeof generateWeeklyTransferRumors === "function") {
@@ -2853,6 +2854,7 @@ function switchTab(tabId) {
   } else if (tabId === "tab-opponents") {
     renderOpponentsTab();
   } else if (tabId === "tab-market") {
+    if (tabId === "tab-finance" && typeof renderFinanceTab === "function") renderFinanceTab();
     renderGlobalMarket();
   } else if (tabId === "tab-transfer-hub") {
     renderTransferHubTab();
@@ -5078,5 +5080,335 @@ function adjustOfferPercentage(inputId, pct) {
   let newVal = currentVal * (1 + pct);
   newVal = Math.max(10000, Math.round(newVal / 10000) * 10000);
   input.value = newVal;
+}
+
+/* =========================================================================
+   16. 個人條款談判與多球會競爭 + 球隊經濟頁面（走勢圖 & 二次分成提早買斷）
+   ========================================================================= */
+
+// --- A. 個人條件談判與多球會搶人系統（取代原本一秒免簽） ---
+let activePersonalNeg = null;
+
+function signFreeAgent(playerId) {
+  const p = (gameState.freeAgents || []).find(x => x.id === playerId);
+  if (!p) return;
+
+  const pers = typeof ensurePlayerPersonality === "function"
+    ? ensurePlayerPersonality(p)
+    : { id: "professional", label: "🤝 務實專業" };
+
+  // 根據 OVR 與年齡估算球員期望週薪與簽字費
+  const expectedWage = Math.max(2000, Math.round((p.ovr * 95) / 500) * 500);
+  const expectedSignOn = Math.max(10000, Math.round(((p.marketValue || 100000) * 0.08) / 10000) * 10000);
+
+  // 隨機生成 1-2 間正在爭奪該球員嘅競爭對手球會
+  const rivals = [...OPPONENTS_DATA].sort(() => 0.5 - Math.random()).slice(0, p.ovr >= 74 ? 2 : 1).map(opp => {
+    const rivalRep = randomInt(900, 1800);
+    const rivalWage = Math.round((expectedWage * (0.9 + Math.random() * 0.35)) / 500) * 500;
+    return { name: opp.name, badge: opp.badge, rep: rivalRep, wage: rivalWage };
+  });
+
+  activePersonalNeg = { playerId: p.id, expectedWage, expectedSignOn, rivals, pers };
+  renderPersonalContractModal();
+}
+
+function renderPersonalContractModal(feedbackMsg = null, feedbackType = "normal") {
+  if (!activePersonalNeg) return;
+  const p = (gameState.freeAgents || []).find(x => x.id === activePersonalNeg.playerId);
+  if (!p) return;
+
+  const modal = document.getElementById("player-modal");
+  const body = document.getElementById("modal-player-body");
+  const title = document.getElementById("modal-player-title");
+  if (!modal || !body) return;
+
+  if (title) title.innerText = `✍️ 個人條款談判室 · ${p.name}`;
+
+  const rivalsHtml = activePersonalNeg.rivals.map(r => `
+    <div style="display:flex; justify-content:space-between; font-size:12px; padding:4px 0; border-bottom:1px dashed rgba(255,255,255,0.06);">
+      <span>${r.badge} <b>${r.name}</b>（聲望 ${r.rep}★）</span>
+      <span style="color:#f59e0b;">傳聞報價週薪：<b>$${r.wage.toLocaleString()}</b></span>
+    </div>
+  `).join("");
+
+  const msgColor = feedbackType === "error" ? "#f87171" : "#eab308";
+
+  body.innerHTML = `
+    <div style="padding:16px; max-width:560px; margin:0 auto;">
+      <div style="background:rgba(15,23,42,0.85); border:1px solid var(--border-glass); border-radius:10px; padding:12px; margin-bottom:12px;">
+        <div style="font-size:16px; font-weight:800; color:#fff;">${p.name} <span style="font-size:12px; color:#38bdf8;">(${p.detailPos || p.pos} · OVR ${p.ovr} · ${p.age}歲)</span></div>
+        <div style="font-size:12px; color:var(--text-muted); margin-top:4px;">
+          球員性格：<b style="color:var(--accent-gold);">${activePersonalNeg.pers.label}</b> · 我方聲望：<b style="color:#4ade80;">${gameState.reputation}★</b>
+        </div>
+      </div>
+
+      <div style="background:rgba(239,68,68,0.08); border:1px solid rgba(239,68,68,0.3); border-radius:10px; padding:10px 12px; margin-bottom:12px;">
+        <div style="font-size:12px; font-weight:bold; color:#f87171; margin-bottom:4px;">⚔️ 正在競爭此球員嘅對手球會：</div>
+        ${rivalsHtml}
+      </div>
+
+      ${feedbackMsg ? `<div style="background:rgba(255,255,255,0.05); border-left:4px solid ${msgColor}; padding:10px; border-radius:6px; font-size:12px; margin-bottom:12px; color:#f8fafc;">${feedbackMsg}</div>` : ""}
+
+      <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; background:rgba(255,255,255,0.03); border:1px solid var(--border-glass); border-radius:10px; padding:12px; margin-bottom:14px;">
+        <div>
+          <label style="font-size:11px; color:var(--text-muted);">開出週薪 ($/週)</label>
+          <input type="number" id="neg-wage-input" value="${activePersonalNeg.expectedWage}" step="500"
+                 style="width:100%; background:#0f172a; border:1px solid var(--border-glass); color:#fff; padding:8px; border-radius:6px; font-weight:bold; margin-top:4px;">
+        </div>
+        <div>
+          <label style="font-size:11px; color:var(--text-muted);">一次性簽字費 ($)</label>
+          <input type="number" id="neg-signon-input" value="${activePersonalNeg.expectedSignOn}" step="10000"
+                 style="width:100%; background:#0f172a; border:1px solid var(--border-glass); color:#fff; padding:8px; border-radius:6px; font-weight:bold; margin-top:4px;">
+        </div>
+        <div style="grid-column:span 2;">
+          <label style="font-size:11px; color:var(--text-muted);">合約年期</label>
+          <select id="neg-years-select" style="width:100%; background:#0f172a; border:1px solid var(--border-glass); color:#fff; padding:8px; border-radius:6px; margin-top:4px;">
+            <option value="2">2 年合約</option>
+            <option value="3" selected>3 年合約（標準）</option>
+            <option value="4">4 年合約</option>
+            <option value="5">5 年長約</option>
+          </select>
+        </div>
+      </div>
+
+      <div style="display:flex; gap:8px;">
+        <button class="btn btn-secondary" style="flex:1; padding:10px;" onclick="openPlayerModal('${p.id}')">⬅ 返回</button>
+        <button class="btn btn-primary" style="flex:2; padding:10px;" onclick="submitPersonalContractOffer()">📤 遞交個人合約方案</button>
+      </div>
+    </div>
+  `;
+  modal.style.display = "flex";
+}
+
+function submitPersonalContractOffer() {
+  if (!activePersonalNeg) return;
+  const idx = (gameState.freeAgents || []).findIndex(x => x.id === activePersonalNeg.playerId);
+  if (idx === -1) return;
+  const p = gameState.freeAgents[idx];
+
+  const wage = parseInt(document.getElementById("neg-wage-input")?.value || 0, 10);
+  const signOn = parseInt(document.getElementById("neg-signon-input")?.value || 0, 10);
+  const years = parseInt(document.getElementById("neg-years-select")?.value || 3, 10);
+
+  if (signOn > gameState.cash) {
+    renderPersonalContractModal(`❌ 簽字費超過目前可用資金 ($${gameState.cash.toLocaleString()})！`, "error");
+    return;
+  }
+
+  // 計算我方 vs 競爭對手嘅綜合吸引力分數（按性格加權）
+  const persId = activePersonalNeg.pers.id;
+  const repWeight = persId === "ambitious" ? 1.5 : persId === "mercenary" ? 0.5 : 1.0;
+  const wageWeight = persId === "mercenary" ? 1.5 : 1.0;
+
+  const calcScore = (offerWage, offerSignOn, clubRep) => {
+    const wageScore = (offerWage / activePersonalNeg.expectedWage) * 55 * wageWeight;
+    const signOnScore = Math.min(20, (offerSignOn / activePersonalNeg.expectedSignOn) * 10);
+    const repScore = (clubRep / 1200) * 35 * repWeight;
+    return wageScore + signOnScore + repScore;
+  };
+
+  const myScore = calcScore(wage, signOn, gameState.reputation || 1200);
+  const minRequired = 82;
+
+  // 找出最強競爭對手
+  let bestRival = null;
+  let bestRivalScore = 0;
+  activePersonalNeg.rivals.forEach(r => {
+    const sc = calcScore(r.wage, activePersonalNeg.expectedSignOn, r.rep);
+    if (sc > bestRivalScore) { bestRivalScore = sc; bestRival = r; }
+  });
+
+  if (myScore < minRequired) {
+    renderPersonalContractModal(`🤔 ${p.name} 嘅經理人認為週薪或簽字費未達預期，請提高條件再試！`, "error");
+    return;
+  }
+
+  // 如果對手綜合吸引力高過我方，球員會選擇轉投對手！
+  if (bestRival && bestRivalScore > myScore) {
+    gameState.freeAgents.splice(idx, 1);
+    const opp = OPPONENTS_DATA.find(o => o.name === bestRival.name);
+    if (opp && opp.squad) {
+      p.ownerClub = opp.name;
+      p.isFreeAgent = false;
+      p.wage = bestRival.wage;
+      opp.squad.push(p);
+    }
+    activePersonalNeg = null;
+    closePlayerModal();
+    renderGlobalMarket();
+    if (typeof saveGame === "function") saveGame();
+    showToast(`💔 搶人失敗！${p.name} 衡量聲望與合約後，決定加盟 ${bestRival.badge} ${bestRival.name}！`);
+    return;
+  }
+
+  // 成功打贏競爭對手簽入！
+  gameState.cash -= signOn;
+  gameState.freeAgents.splice(idx, 1);
+  p.ownerClub = gameState.custom.club;
+  p.isFreeAgent = false;
+  p.wage = wage;
+  p.contractExpiry = `${(gameState.currentYear || 2026) + years}.06.30`;
+  p.isStarter = false;
+  p.starter = false;
+  gameState.squad.push(p);
+
+  activePersonalNeg = null;
+  closePlayerModal();
+  updateHeaderUI();
+  renderSquad();
+  renderGlobalMarket();
+  if (typeof saveGame === "function") saveGame();
+  showToast(`🎉 談判成功！${p.name} 拒絕其他球會邀請，以週薪 $${wage.toLocaleString()} 簽約 ${years} 年加盟！`);
+}
+
+// --- B. 球隊經濟中心（收支分析 + 原生 Canvas 走勢圖 + 二次分成提早買斷） ---
+function recordWeeklyFinanceSnapshot() {
+  if (!gameState.financeHistory) gameState.financeHistory = [];
+  const totalWages = (gameState.squad || []).reduce((s, p) => s + (p.wage || 0), 0);
+  const estIncome = 80000 + Math.round((gameState.reputation || 1200) * 50) + 25000;
+  gameState.financeHistory.push({
+    round: gameState.currentRound || 1,
+    cash: gameState.cash,
+    income: estIncome,
+    expense: totalWages
+  });
+  if (gameState.financeHistory.length > 12) gameState.financeHistory.shift();
+}
+
+function openFinanceModal() {
+  switchTab("tab-finance");
+}
+
+function renderFinanceTab() {
+  const root = document.getElementById("finance-dashboard-root");
+  if (!root) return;
+
+  if (!gameState.financeHistory || gameState.financeHistory.length === 0) {
+    recordWeeklyFinanceSnapshot();
+  }
+
+  const totalWages = (gameState.squad || []).reduce((s, p) => s + (p.wage || 0), 0);
+  const tvSponsor = 80000 + Math.round((gameState.reputation || 1200) * 50);
+  const ticketIncome = 25000 + ((gameState.facilities?.stadium || 1) * 5000);
+  const netWeekly = (tvSponsor + ticketIncome) - totalWages;
+  const retentionPct = Math.round((gameState.boardRetentionRate || 0.75) * 100);
+
+  // 篩選所有可提早買斷嘅「二次分成條款」
+  const sellOnClauses = (gameState.transferHistory || [])
+    .map((h, i) => ({ ...h, historyIdx: i }))
+    .filter(h => h.type === "INCOME" && h.sellOn > 0 && !h.sellOnCashedOut);
+
+  const clausesHtml = sellOnClauses.length === 0
+    ? `<div style="font-size:12px; color:var(--text-muted); padding:10px;">暫無持有中的二次分成條款。日後賣人時加入「二次分成 (%)」，便可在此提早買斷套現。</div>`
+    : sellOnClauses.map(c => {
+      const buyoutCash = Math.max(20000, Math.round((c.fee * (c.sellOn / 100) * 0.65) / 10000) * 10000);
+      return `
+          <div style="display:flex; justify-content:space-between; align-items:center; padding:10px; background:rgba(255,255,255,0.03); border:1px solid var(--border-glass); border-radius:8px; margin-bottom:8px;">
+            <div>
+              <div style="font-size:13px; font-weight:bold; color:#fff;">${c.playerName} <span style="color:#38bdf8; font-size:11px;">(${c.pos})</span></div>
+              <div style="font-size:11px; color:var(--text-muted);">售予 ${c.club}（原價 $${c.fee.toLocaleString()}）· 持有 <b style="color:var(--accent-gold);">${c.sellOn}% 二次分成</b></div>
+            </div>
+            <button class="btn btn-primary" style="font-size:11px; padding:6px 12px;" onclick="cashOutSellOnClause(${c.historyIdx}, ${buyoutCash})">
+              💰 提早買斷 (+$${buyoutCash.toLocaleString()})
+            </button>
+          </div>
+        `;
+    }).join("");
+
+  root.innerHTML = `
+    <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:12px; margin-bottom:16px;">
+      <div style="background:rgba(15,23,42,0.8); border:1px solid var(--border-glass); border-radius:10px; padding:14px;">
+        <div style="font-size:11px; color:var(--text-muted);">目前可用資金</div>
+        <div style="font-size:20px; font-weight:800; color:#4ade80; margin-top:4px;">$${gameState.cash.toLocaleString()}</div>
+        <div style="font-size:11px; color:#94a3b8; margin-top:2px;">董事會轉會留隊分成：<b>${retentionPct}%</b></div>
+      </div>
+      <div style="background:rgba(15,23,42,0.8); border:1px solid var(--border-glass); border-radius:10px; padding:14px;">
+        <div style="font-size:11px; color:var(--text-muted);">預估每週總收入（轉播+門票）</div>
+        <div style="font-size:20px; font-weight:800; color:#38bdf8; margin-top:4px;">+$${(tvSponsor + ticketIncome).toLocaleString()}</div>
+        <div style="font-size:11px; color:#94a3b8; margin-top:2px;">轉播 $${tvSponsor.toLocaleString()} · 門票 $${ticketIncome.toLocaleString()}</div>
+      </div>
+      <div style="background:rgba(15,23,42,0.8); border:1px solid var(--border-glass); border-radius:10px; padding:14px;">
+        <div style="font-size:11px; color:var(--text-muted);">每週球員總薪資支出</div>
+        <div style="font-size:20px; font-weight:800; color:#f87171; margin-top:4px;">-$${totalWages.toLocaleString()}</div>
+        <div style="font-size:11px; color:${netWeekly >= 0 ? '#4ade80' : '#f87171'}; margin-top:2px;">預估每週淨收支：<b>${netWeekly >= 0 ? '+' : ''}$${netWeekly.toLocaleString()}</b></div>
+      </div>
+    </div>
+
+    <div style="background:rgba(15,23,42,0.8); border:1px solid var(--border-glass); border-radius:12px; padding:14px; margin-bottom:16px;">
+      <div style="font-size:13px; font-weight:800; color:var(--accent-gold); margin-bottom:10px;">📈 球會可用資金走勢圖（近 12 週）</div>
+      <canvas id="finance-trend-canvas" width="760" height="220" style="width:100%; height:220px; display:block;"></canvas>
+    </div>
+
+    <div style="background:rgba(15,23,42,0.8); border:1px solid rgba(234,179,8,0.35); border-radius:12px; padding:14px;">
+      <div style="font-size:13px; font-weight:800; color:var(--accent-gold); margin-bottom:8px;">💼 二次轉會分成條款管理（提早買斷套現）</div>
+      ${clausesHtml}
+    </div>
+  `;
+
+  drawFinanceTrendChart();
+}
+
+function drawFinanceTrendChart() {
+  const canvas = document.getElementById("finance-trend-canvas");
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const data = gameState.financeHistory || [];
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  if (data.length === 0) return;
+
+  const padL = 68, padR = 24, padT = 20, padB = 30;
+  const vals = data.map(d => d.cash);
+  const minVal = Math.min(...vals, 0);
+  const maxVal = Math.max(...vals, 100000);
+  const range = Math.max(1, maxVal - minVal);
+
+  // 背景網格線
+  ctx.strokeStyle = "rgba(255,255,255,0.08)";
+  ctx.lineWidth = 1;
+  ctx.font = "11px sans-serif";
+  ctx.fillStyle = "#94a3b8";
+  for (let i = 0; i <= 4; i++) {
+    const y = padT + ((H - padT - padB) * i) / 4;
+    const labelVal = Math.round((maxVal - (range * i) / 4) / 10000);
+    ctx.beginPath(); ctx.moveTo(padL, y); ctx.lineTo(W - padR, y); ctx.stroke();
+    ctx.fillText(`$${labelVal}萬`, 8, y + 4);
+  }
+
+  // 繪製走勢折線
+  ctx.strokeStyle = "#4ade80";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  data.forEach((d, idx) => {
+    const x = data.length === 1 ? (W - padL - padR) / 2 + padL : padL + ((W - padL - padR) * idx) / (data.length - 1);
+    const y = H - padB - ((d.cash - minVal) / range) * (H - padT - padB);
+    if (idx === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  });
+  ctx.stroke();
+
+  // 節點圓點與週數標籤
+  data.forEach((d, idx) => {
+    const x = data.length === 1 ? (W - padL - padR) / 2 + padL : padL + ((W - padL - padR) * idx) / (data.length - 1);
+    const y = H - padB - ((d.cash - minVal) / range) * (H - padT - padB);
+    ctx.fillStyle = "#eab308";
+    ctx.beginPath(); ctx.arc(x, y, 4.5, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = "#cbd5e1";
+    ctx.fillText(`W${d.round}`, x - 10, H - 8);
+  });
+}
+
+function cashOutSellOnClause(historyIdx, buyoutCash) {
+  const item = (gameState.transferHistory || [])[historyIdx];
+  if (!item || item.sellOnCashedOut) return;
+
+  item.sellOnCashedOut = true;
+  gameState.cash += buyoutCash;
+  recordWeeklyFinanceSnapshot();
+  updateHeaderUI();
+  renderFinanceTab();
+  if (typeof saveGame === "function") saveGame();
+  showToast(`💰 已買斷 ${item.playerName} 嘅 ${item.sellOn}% 二次分成條款，即時套現 $${buyoutCash.toLocaleString()}！`);
 }
 
