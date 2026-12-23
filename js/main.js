@@ -1953,7 +1953,7 @@ function healAllSquad() {
 
 function generateSeasonSchedule() {
   gameState.schedule = [];
-  const baseDate = new Date(2026, 7, 15);
+  const baseDate = new Date(gameState.currentYear || 2026, 7, 15);
 
   const teams = [{ isUser: true, name: gameState.custom.club, badge: gameState.custom.badge }];
   OPPONENTS_DATA.forEach(opp => {
@@ -2140,12 +2140,12 @@ function setupCurrentMatchUI() {
   const curMatch = gameState.schedule.find(m => m.round === gameState.currentRound);
   if (!curMatch) {
     const com = document.getElementById("match-commentary");
-    if (com) com.innerText = "🏆 賽季已圓滿結束！請在積分榜檢視最終排名。";
+    if (com) com.innerText = `🏆 ${gameState.currentYear} 賽季已圓滿結束！請點擊下方按鈕結算並進入新賽季。`;
     const btn = document.getElementById("btn-play-match");
     if (btn) {
-      btn.disabled = true;
-      btn.innerHTML = "⏳ 比賽進行中...";
-      btn.classList.remove("btn-proceed-active"); // 暫停黃金閃爍
+      btn.disabled = false;
+      btn.innerHTML = "🏆 結算本季並進入新賽季";
+      btn.classList.add("btn-proceed-active");
     }
     return;
   }
@@ -2185,6 +2185,10 @@ const FORMATION_COUNTER = {
 
 // ✅ 2. 完整優化版比賽模擬引擎
 function startMatchSimulation() {
+  if (gameState.currentRound > gameState.totalRounds) {
+    openSeasonSummaryModal();
+    return;
+  }
   // A. 根據你原本程式碼嘅變數，獲取 11 名正選
   const starters = gameState.squad.filter(p => p.isStarter);
   if (starters.length !== 11) {
@@ -4359,4 +4363,197 @@ function resetGameSave() {
 // 網頁載入時自動檢查並還原存檔
 window.addEventListener("DOMContentLoaded", () => {
   loadGame();
+  /* =========================================================================
+   13. 賽季完結結算與跨賽季循環系統 (年齡+1、老化成長、合約到期、開展新季)
+   ========================================================================= */
+
+  function getSeasonPrizeByRank(rank) {
+    if (rank === 1) return { cash: 250000, rep: 500, title: "🏆 聯賽總冠軍" };
+    if (rank <= 4) return { cash: 150000, rep: 250, title: "🥈 洲際賽資格 (前四名)" };
+    if (rank <= 10) return { cash: 80000, rep: 100, title: "🏅 聯賽中上游" };
+    return { cash: 40000, rep: 30, title: "🛡️ 成功護級完賽" };
+  }
+
+  function openSeasonSummaryModal() {
+    // 防止重複開啟
+    const old = document.getElementById("season-summary-modal");
+    if (old) old.remove();
+
+    // 1. 計算本季最終排名與獎金
+    renderLeagueTable();
+    const rankIdx = gameState.leagueTable.findIndex(t => t.isUser);
+    const rank = rankIdx !== -1 ? rankIdx + 1 : 20;
+    const userRow = gameState.leagueTable[rankIdx] || { pts: 0, w: 0, d: 0, l: 0 };
+    const prize = getSeasonPrizeByRank(rank);
+    const nextYear = (gameState.currentYear || 2026) + 1;
+
+    // 2. 預覽即將到期合約（到期年份 <= nextYear）
+    const myPlayers = [...(gameState.squad || []), ...(gameState.reserves || [])];
+    const expiringList = myPlayers.filter(p => {
+      const expYear = parseInt(p.contractExpiry, 10);
+      return !isNaN(expYear) && expYear <= nextYear;
+    });
+
+    const expiringHtml = expiringList.length > 0
+      ? expiringList.map(p => `<div style="font-size:12px; color:#f87171;">• ${p.name} (${p.detailPos || p.pos} · OVR ${p.ovr}) — 合約至 ${p.contractExpiry}</div>`).join("")
+      : `<div style="font-size:12px; color:#4ade80;">✅ 本季沒有球員合約到期離隊。</div>`;
+
+    const modalHtml = `
+    <div class="modal-overlay" id="season-summary-modal" style="display:flex; z-index:9999;">
+      <div class="modal-card" style="max-width:520px; border:2px solid var(--accent-gold); background:rgba(15,23,42,0.97); padding:22px; border-radius:14px; color:#fff;">
+        <div style="text-align:center; margin-bottom:16px;">
+          <div style="font-size:40px;">🏆</div>
+          <h2 style="margin:6px 0; color:var(--accent-gold);">${gameState.currentYear} 賽季年終結算</h2>
+          <div style="font-size:13px; color:#cbd5e1;">${gameState.custom.club} · ${prize.title}</div>
+        </div>
+
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; background:rgba(255,255,255,0.04); padding:14px; border-radius:10px; margin-bottom:14px; font-size:13px;">
+          <div>📊 最終聯賽排名：<b style="color:var(--accent-gold);">第 ${rank} 名</b></div>
+          <div>⚽ 本季戰績：<b>${userRow.w}勝 ${userRow.d}和 ${userRow.l}負 (${userRow.pts}分)</b></div>
+          <div>💰 聯賽分紅獎金：<b style="color:#4ade80;">+$${prize.cash.toLocaleString()}</b></div>
+          <div>⭐ 聲望獎勵：<b style="color:#38bdf8;">+${prize.rep} ★</b></div>
+        </div>
+
+        <div style="background:rgba(0,0,0,0.3); border:1px solid var(--border-glass); border-radius:10px; padding:12px; margin-bottom:18px;">
+          <div style="font-size:12px; font-weight:bold; color:var(--accent-gold); margin-bottom:6px;">
+            📄 進入 ${nextYear} 賽季合約到期離隊預告 (${expiringList.length} 人)：
+          </div>
+          <div style="max-height:110px; overflow-y:auto;">${expiringHtml}</div>
+          <div style="font-size:11px; color:var(--text-muted); margin-top:6px;">
+            💡 若想挽留上述球員，可先按「稍後再進入」去球員檔案續約。
+          </div>
+        </div>
+
+        <div style="display:flex; gap:10px;">
+          <button class="btn btn-secondary" style="flex:1; padding:10px;" onclick="document.getElementById('season-summary-modal').remove()">
+            稍後再進入
+          </button>
+          <button class="btn btn-primary btn-proceed-active" style="flex:2; padding:10px;" onclick="startNextSeason(${rank})">
+            🚀 領取獎金並開展 ${nextYear} 賽季
+          </button>
+        </div>
+      </div>
+    </div>
+  `;
+    document.body.insertAdjacentHTML("beforeend", modalHtml);
+  }
+
+  function ageAndProgressPlayer(p) {
+    p.age = (p.age || 22) + 1;
+    p.energy = 100;
+    p.contractLocked = false;
+    p.contractPatience = 3;
+
+    // 年輕成長 vs 老將衰退曲線
+    if (p.age <= 22 && p.ovr < p.pot) {
+      const gain = randomInt(1, 2);
+      p.att = Math.min(p.pot, (p.att || p.ovr) + gain);
+      p.def = Math.min(p.pot, (p.def || p.ovr) + gain);
+      p.ovr = Math.min(p.pot, Math.round((p.att + p.def) / 2));
+    } else if (p.age >= 29) {
+      const drop = p.age >= 33 ? randomInt(2, 3) : randomInt(1, 2);
+      p.att = Math.max(45, (p.att || p.ovr) - drop);
+      p.def = Math.max(45, (p.def || p.ovr) - drop);
+      p.ovr = Math.max(45, Math.round((p.att + p.def) / 2));
+      if (p.attributes) {
+        p.attributes.pace = Math.max(1, p.attributes.pace - 1);
+        p.attributes.stamina = Math.max(1, p.attributes.stamina - 1);
+      }
+    }
+  }
+
+  function startNextSeason(finalRank) {
+    const modal = document.getElementById("season-summary-modal");
+    if (modal) modal.remove();
+
+    // 1. 發放賽季獎金與聲望
+    const prize = getSeasonPrizeByRank(finalRank);
+    gameState.cash += prize.cash;
+    gameState.reputation += prize.rep;
+    gameState.currentYear = (gameState.currentYear || 2026) + 1;
+
+    let expiredNames = [];
+    let retiredNames = [];
+
+    // 2. 處理自家一隊與預備隊：加 1 歲、退役判定、合約到期轉自由身
+    const processClubList = (list) => {
+      const kept = [];
+      list.forEach(p => {
+        ageAndProgressPlayer(p);
+
+        // 35歲以上有 50% 機率光榮退役
+        if (p.age >= 35 && Math.random() < 0.5) {
+          retiredNames.push(`${p.name} (${p.age}歲)`);
+          return;
+        }
+
+        // 檢查合約到期
+        const expYear = parseInt(p.contractExpiry, 10);
+        if (!isNaN(expYear) && expYear <= gameState.currentYear) {
+          expiredNames.push(p.name);
+          p.ownerClub = "自由身";
+          p.isFreeAgent = true;
+          p.isStarter = false;
+          p.starter = false;
+          p.isTransferListed = false;
+          p.isLoanListed = false;
+          p.contractExpiry = "自由身 (無約)";
+          gameState.freeAgents.unshift(p);
+          return;
+        }
+
+        kept.push(p);
+      });
+      return kept;
+    };
+
+    gameState.squad = processClubList(gameState.squad || []);
+    gameState.reserves = processClubList(gameState.reserves || []);
+
+    // 青訓、自由市場與對手球隊同步加 1 歲
+    (gameState.youthAcademy || []).forEach(ageAndProgressPlayer);
+    (gameState.freeAgents || []).forEach(ageAndProgressPlayer);
+    OPPONENTS_DATA.forEach(opp => {
+      if (opp.squad) opp.squad.forEach(ageAndProgressPlayer);
+    });
+
+    // 3. 安全防呆：確保一隊至少有 11 人，不足時自動補入青年替補
+    while (gameState.squad.length < 11) {
+      const pos = gameState.squad.some(p => p.pos === "GK") ? "MF" : "GK";
+      const emergency = createSinglePlayer(pos, 58, 66, 75, null, gameState.custom.club, 19);
+      gameState.squad.push(emergency);
+    }
+    autoSelectBestLineup();
+
+    // 4. 重置新賽季賽程、積分榜與青訓
+    gameState.currentRound = 1;
+    gameState.weeklyDailyCompleted = 0;
+    generateSeasonSchedule();
+    initLeagueTable();
+    generateYouthIntake(false);
+
+    // 5. 還原開賽按鈕並刷新全部畫面 + 自動存檔
+    const btn = document.getElementById("btn-play-match");
+    if (btn) {
+      btn.disabled = false;
+      btn.innerHTML = "⚔️ 開展本週賽事";
+      btn.classList.add("btn-proceed-active");
+    }
+
+    renderSquad();
+    renderScheduleTimeline();
+    renderLeagueTable();
+    renderGlobalMarket();
+    renderYouthTab();
+    updateHeaderUI();
+    setupCurrentMatchUI();
+    if (typeof saveGame === "function") saveGame();
+
+    // 顯示跨季異動摘要
+    let summaryMsg = `🎉 歡迎來到 ${gameState.currentYear} 新賽季！已發放獎金 $${prize.cash.toLocaleString()}。`;
+    if (expiredNames.length > 0) summaryMsg += ` 合約到期離隊：${expiredNames.join("、")}。`;
+    if (retiredNames.length > 0) summaryMsg += ` 光榮退役：${retiredNames.join("、")}。`;
+    showToast(summaryMsg);
+  }
+
 });
