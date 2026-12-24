@@ -2186,13 +2186,13 @@ const FORMATION_COUNTER = {
   "3-5-2": { "4-4-2": 1.10, "4-3-3": 0.95 }
 };
 
-// ✅ 2. 完整優化版比賽模擬引擎
+// ✅ 修復版比賽模擬引擎（統一用 energy、不報錯、只扣一次體力）
 function startMatchSimulation() {
   if (gameState.currentRound > gameState.totalRounds) {
     openSeasonSummaryModal();
     return;
   }
-  // A. 根據你原本程式碼嘅變數，獲取 11 名正選
+
   const starters = gameState.squad.filter(p => p.isStarter);
   if (starters.length !== 11) {
     showToast(`⚠️ 正選名單必須剛好為 11 人！目前為 ${starters.length} 人。`, "error");
@@ -2214,58 +2214,60 @@ function startMatchSimulation() {
   let userGoals = 0;
   let oppGoals = 0;
 
-  // B. 精密計算我方實戰平均戰力 (考慮體力、狀態、錯位懲罰與經驗)
+  // 1. 計算我方實戰戰力（統一使用 player.energy，並按耐力 stamina 扣一次體力）
   let myPwr = 0;
+  const medLvl = gameState.facilities.find(f => f.id === "medical")?.level || 1;
+
   starters.forEach(player => {
     let playerEff = player.ovr || 50;
+    const curEnergy = player.energy !== undefined ? player.energy : 100;
 
-    // 1. 體力影響：體力每低於 100，戰力成比例下跌 (最少降至 50% 實力)
-    const fitnessRatio = (player.fitness || 100) / 100;
-    playerEff *= (0.5 + 0.5 * fitnessRatio);
+    // 體力 >= 70 發揮 100%，低於 70 先開始遞減（最低保留 55% 戰力）
+    const fitMult = curEnergy >= 70 ? 1.0 : Math.max(0.55, 1 - ((70 - curEnergy) / 100) * 0.75);
+    playerEff *= fitMult;
 
-    // 2. 狀態 (Condition) 隨機波動 (-15% 到 +15%)
+    // 狀態微調 (-15% ~ +15%)
     const conditionModifier = 1 + ((player.condition || 5) - 5) * 0.03;
     playerEff *= conditionModifier;
 
-    // 3. 位置匹配度懲罰：如果球員實際位置與上陣位置不符，實力打 7 折
+    // 錯位懲罰
     if (player.actualPlayedPos && player.pos !== player.actualPlayedPos) {
       playerEff *= 0.7;
     }
 
-    // 4. 經驗加成 (28歲以上老將加成)
+    // 老將經驗加成
     if (player.age && player.age > 28) {
       playerEff += 2;
     }
 
     myPwr += playerEff;
 
-    // 5. 每場比賽消耗體力：根據「耐力 stamina」屬性減免體力消耗
+    // ✅ 全場只扣這一次體力（耐力 + 醫療中心等級減免，單場約扣 8~16 點）
     const staminaAttr = (player.attributes && player.attributes.stamina) ? player.attributes.stamina : 10;
-    const loss = Math.max(8, 18 - Math.round(staminaAttr * 0.4));
-    player.fitness = Math.max(10, (player.fitness || 100) - loss);
+    const medReduction = (medLvl - 1) * 1.5;
+    const loss = Math.max(6, Math.round(18 - staminaAttr * 0.4 - medReduction));
+    player.energy = Math.max(10, curEnergy - loss);
   });
 
-  myPwr = myPwr / 11; // 最終我方平均實戰評分
+  myPwr = myPwr / 11;
 
-  // C. 獲取對手戰力與主客場加成
+  // 2. 對手戰力、陣型相剋與主客場加成
   const currentOpponent = gameState.schedule[gameState.currentRound - 1];
   let oppPwr = (currentOpponent && currentOpponent.teamOvr) ? currentOpponent.teamOvr : randomInt(72, 83);
 
-  // 6. 陣型相剋加成
   const myForm = typeof currentFormationKey !== "undefined" ? currentFormationKey : "4-3-3";
   const oppForm = (currentOpponent && currentOpponent.formation) ? currentOpponent.formation : "4-4-2";
   if (FORMATION_COUNTER[myForm] && FORMATION_COUNTER[myForm][oppForm]) {
     myPwr *= FORMATION_COUNTER[myForm][oppForm];
   }
 
-  // 7. 主客場因素 (+/- 5% 戰力)
   if (currentOpponent && currentOpponent.isHome) {
     myPwr *= 1.05;
   } else {
     oppPwr *= 1.05;
   }
 
-  // D. 開始 2D 畫面與文字直播動畫
+  // 3. 2D 畫面與文字直播動畫
   if (typeof clearInterval === "function") clearInterval(simInterval);
 
   simInterval = setInterval(() => {
@@ -2277,7 +2279,6 @@ function startMatchSimulation() {
       if (typeof drawPitch === "function") drawPitch(ctx, ballX, ballY);
     }
 
-    // 入球機率與事件判定 (戰力差距會大幅影響入球率)
     if (Math.random() < 0.35) {
       if (Math.random() * (myPwr + 10) > Math.random() * (oppPwr + 10)) {
         userGoals++;
@@ -2302,7 +2303,7 @@ function startMatchSimulation() {
       if (btn) {
         btn.disabled = false;
         btn.innerHTML = "⚔️ 開展本週賽事";
-        btn.classList.add("btn-proceed-active"); // 恢復黃金閃爍
+        btn.classList.add("btn-proceed-active");
       }
       if (typeof finishMatch === "function") {
         finishMatch(userGoals, oppGoals);
@@ -2310,6 +2311,7 @@ function startMatchSimulation() {
     }
   }, 1500);
 }
+
 
 function drawPitch(ctx, bx, by) {
   // 1. Draw green stripes turf
@@ -2405,6 +2407,55 @@ function drawPitch(ctx, bx, by) {
   ctx.fill();
 }
 
+// ✅ 【新增】統一計算每週收入明細（供比賽結算與財務分頁共用）
+function getWeeklyFinanceBreakdown(matchResult = 'draw') {
+  const stadiumLvl = gameState.facilities.find(f => f.id === 'stadium')?.level || 1;
+  const sponsorLvl = gameState.facilities.find(f => f.id === 'sponsor')?.level || 1;
+  const rep = gameState.reputation || 1200;
+
+  // 1. 聯賽轉播與商業贊助（每週固定入帳，隨聲望與贊助設施成長）
+  const tvSponsor = Math.round(65000 + rep * 25 + sponsorLvl * 8000);
+
+  // 2. 門票基礎收入（隨球場等級提升）
+  const ticketIncome = 10000 + (stadiumLvl - 1) * 8000;
+
+  // 3. 賽果獎金（贏波有明顯正回饋）
+  let resultBonus = 0;
+  if (matchResult === 'win') resultBonus = 20000;
+  else if (matchResult === 'draw') resultBonus = 8000;
+
+  return {
+    tvSponsor,
+    ticketIncome,
+    resultBonus,
+    totalIncome: tvSponsor + ticketIncome + resultBonus
+  };
+}
+
+// ✅ 統一每週基礎收入公式（供比賽結算與財務頁共用）
+function getWeeklyFinanceBreakdown(matchResult = "draw") {
+  const stadiumLvl = gameState.facilities.find(f => f.id === "stadium")?.level || 1;
+  const sponsorLvl = gameState.facilities.find(f => f.id === "sponsor")?.level || 1;
+  const rep = gameState.reputation || 1200;
+
+  // 聯賽轉播＋商業贊助（每週穩定入帳，開局約 $103,000）
+  const tvSponsor = Math.round(65000 + rep * 25 + sponsorLvl * 8000);
+  // 門票基礎收入（開局 $10,000，每升一級 +$8,000）
+  const ticketIncome = 10000 + (stadiumLvl - 1) * 8000;
+  // 賽果獎金
+  let resultBonus = 0;
+  if (matchResult === "win") resultBonus = 20000;
+  else if (matchResult === "draw") resultBonus = 8000;
+
+  return {
+    tvSponsor,
+    ticketIncome,
+    resultBonus,
+    totalIncome: tvSponsor + ticketIncome + resultBonus
+  };
+}
+
+
 function finishMatch(userGoals, oppGoals) {
   const curMatch = gameState.schedule.find(m => m.round === gameState.currentRound);
   curMatch.played = true;
@@ -2418,6 +2469,14 @@ function finishMatch(userGoals, oppGoals) {
   }
 
   const stadiumLvl = gameState.facilities.find(f => f.id === "stadium").level;
+
+  // ✅ 【替換】賽後體力恢復（正選已在比賽中扣減，僅替補與未出賽球員恢復）
+  const curStarters = getStarters();
+  gameState.squad.forEach(p => {
+    if (!curStarters.some(s => s.id === p.id)) {
+      p.energy = Math.min(100, (p.energy ?? 100) + randomInt(15, 25));
+    }
+  });
 
   // 建議 1: 票價定價權 (Stadium level >= 3)
   let ticketMultiplier = 1.0;
@@ -2437,14 +2496,12 @@ function finishMatch(userGoals, oppGoals) {
     }
   }
 
-  let matchReward = 8000 + (stadiumLvl - 1) * 6000;
-  if (userGoals > oppGoals) matchReward += 12000;
-  else if (userGoals === oppGoals) matchReward += 5000;
+  // ✅ 替換原本嘅 matchReward 與 sponsorIncome，保留下面原有嘅票價/公關/商業計算
+  const matchOutcome = userGoals > oppGoals ? "win" : (userGoals === oppGoals ? "draw" : "loss");
+  const fin = getWeeklyFinanceBreakdown(matchOutcome);
 
-  matchReward = Math.round(matchReward * ticketMultiplier);
-
-  const sponsorLvl = gameState.facilities.find(f => f.id === "sponsor").level;
-  const sponsorIncome = sponsorLvl * 4000;
+  let matchReward = Math.round((fin.ticketIncome + fin.resultBonus) * ticketMultiplier);
+  const sponsorIncome = fin.tvSponsor;
 
   // 建議 3: 公關經理 (PR Manager) 加成
   const prManager = gameState.staff.find(s => s.id === "staff_pr");
@@ -2484,6 +2541,14 @@ function finishMatch(userGoals, oppGoals) {
 
   gameState.cash = Math.max(0, gameState.cash + netWeeklyCash);
 
+  // ✅ 替補與未出賽球員賽後體力恢復（不需呼叫 getStarters）
+  gameState.squad.forEach(p => {
+    if (!p.isStarter) {
+      p.energy = Math.min(100, (p.energy ?? 100) + randomInt(15, 25));
+    }
+  });
+
+
   // 每週聲望結算 (包括歷史博物館 & 票價政策)
   let reputationGain = 0;
   if (userGoals > oppGoals) reputationGain = 100;
@@ -2505,9 +2570,6 @@ function finishMatch(userGoals, oppGoals) {
       showToast("🔧 訓練中心漏水問題已排除，加練效率恢復 100%！");
     }
   }
-
-  updateTeamStats(gameState.custom.club, userGoals, oppGoals);
-  updateTeamStats(curMatch.opponent.name, oppGoals, userGoals);
 
   updateTeamStats(gameState.custom.club, userGoals, oppGoals);
   updateTeamStats(curMatch.opponent.name, oppGoals, userGoals);
@@ -2646,38 +2708,38 @@ function processPostMatchGrowth(uG, oG) {
   // 建議 3: 防守教頭 (Defender Coach) 加成
   const defCoach = gameState.staff.find(s => s.id === "staff_def");
 
-  starters.forEach(p => {
-    p.energy = Math.max(10, p.energy - randomInt(18, 28));
 
-    // 防守教頭加成給後衛防守成長額外 +15%
-    let defMultiplier = 1.0;
-    if (p.pos === "DF" && defCoach) {
-      defMultiplier += 0.15;
+  p.energy = Math.max(10, p.energy - randomInt(18, 28));
+
+  // 防守教頭加成給後衛防守成長額外 +15%
+  let defMultiplier = 1.0;
+  if (p.pos === "DF" && defCoach) {
+    defMultiplier += 0.15;
+  }
+
+  let statGainText = "無明顯增長";
+  if (p.ovr < p.pot) {
+    if (p.focus === "attack" && Math.random() < 0.65) {
+      p.att = Math.min(p.pot, p.att + Math.round(1 * growthMultiplier));
+      statGainText = `進攻屬性 +${Math.round(1 * growthMultiplier)}`;
+    } else if (p.focus === "defense" && Math.random() < 0.65) {
+      p.def = Math.min(p.pot, p.def + Math.round(1 * growthMultiplier * defMultiplier));
+      statGainText = `防守屬性 +${Math.round(1 * growthMultiplier)}`;
+    } else if (Math.random() < 0.5) {
+      p.att = Math.min(p.pot, p.att + 1);
+      statGainText = "綜合攻防微升 +1";
     }
+    p.ovr = Math.min(p.pot, Math.round((p.att + p.def) / 2));
+  } else {
+    statGainText = "已達天賦瓶頸 (MAX)";
+  }
 
-    let statGainText = "無明顯增長";
-    if (p.ovr < p.pot) {
-      if (p.focus === "attack" && Math.random() < 0.65) {
-        p.att = Math.min(p.pot, p.att + Math.round(1 * growthMultiplier));
-        statGainText = `進攻屬性 +${Math.round(1 * growthMultiplier)}`;
-      } else if (p.focus === "defense" && Math.random() < 0.65) {
-        p.def = Math.min(p.pot, p.def + Math.round(1 * growthMultiplier * defMultiplier));
-        statGainText = `防守屬性 +${Math.round(1 * growthMultiplier)}`;
-      } else if (Math.random() < 0.5) {
-        p.att = Math.min(p.pot, p.att + 1);
-        statGainText = "綜合攻防微升 +1";
-      }
-      p.ovr = Math.min(p.pot, Math.round((p.att + p.def) / 2));
-    } else {
-      statGainText = "已達天賦瓶頸 (MAX)";
-    }
+  const item = document.createElement("div");
+  item.style.padding = "4px 0";
+  item.style.borderBottom = "1px solid rgba(255,255,255,0.06)";
+  item.innerHTML = `<b>${p.name}</b> (${p.detailPos || p.pos}): 剩餘體能 ${p.energy}% | <span style="color: var(--accent-green);">${statGainText}</span>`;
+  reportList.appendChild(item);
 
-    const item = document.createElement("div");
-    item.style.padding = "4px 0";
-    item.style.borderBottom = "1px solid rgba(255,255,255,0.06)";
-    item.innerHTML = `<b>${p.name}</b> (${p.detailPos || p.pos}): 剩餘體能 ${p.energy}% | <span style="color: var(--accent-green);">${statGainText}</span>`;
-    reportList.appendChild(item);
-  });
 
   document.getElementById("match-report-modal").style.display = "flex";
   renderSquad();
@@ -3779,7 +3841,7 @@ function renderTasksTab() {
             <div style="font-size: 11px; color: var(--accent-gold); font-weight: bold; background: rgba(255,209,92,0.15); padding: 4px 10px; border-radius: 20px; display: inline-flex; align-items: center; gap: 6px;">
               <span>本星期已累計完成: <b>${completedDailies} / 5</b></span>
               <div style="width: 80px; height: 6px; background: rgba(255,255,255,0.15); border-radius: 3px; overflow: hidden; display: inline-block; margin-left: 6px; vertical-align: middle;">
-                <div style="width: \${Math.min(100, (completedDailies / 5) * 100)}%; height: 100%; background: var(--accent-green); transition: width 0.3s;"></div>
+                <div style="width: ${Math.min(100, (completedDailies / 5) * 100)}%; height: 100%; background: var(--accent-green); transition: width 0.3s;"></div>
               </div>
             </div>
             <span style="font-size: 11px; color: var(--accent-gold); font-weight: bold;">(滿 5 個獲得額外 🎖️x3 獎勵)</span>
@@ -3806,17 +3868,26 @@ function renderTasksTab() {
 }
 
 function claimDailyTaskReward(taskId) {
-  const t = gameState.dailyTasks.find(x => x.id === taskId);
+  const t = (gameState.dailyTasks || []).find(x => x.id === taskId);
   if (!t || t.progress < t.target || t.claimed) return;
 
   t.claimed = true;
   gameState.scoutTokens = (gameState.scoutTokens || 0) + 1;
   gameState.weeklyDailyCompleted = (gameState.weeklyDailyCompleted || 0) + 1;
 
+  // ✅ 累計滿 5 個每日任務，自動發放額外 3 枚球探勳章並重置循環！
+  if (gameState.weeklyDailyCompleted >= 5) {
+    gameState.scoutTokens += 3;
+    gameState.weeklyDailyCompleted = 0;
+    showToast(`🎊 累計完成 5 個每日任務！額外獲贈 🎖️x3 球探勳章大獎！`);
+  } else {
+    showToast(`🎉 每日任務【${t.title}】完成！領取 1 枚球探勳章（累計 ${gameState.weeklyDailyCompleted}/5）`);
+  }
+
   updateHeaderUI();
   renderTasksTab();
-  showToast(`🎉 每日任務【${t.title}】完成！領取 1 枚球探勳章！`);
 }
+
 
 function checkRosterBeforeMatch() {
   // 檢查正選人數是否足夠 (例如必須有 11 人)
@@ -4293,48 +4364,97 @@ function negotiateBuyOpponentPlayer(teamId, playerId) {
   }
 }
 
-// ✅ 統一掃描並更新所有里程碑與每日任務進度
-function updateTaskProgress() {
-  if (!gameState.tasks || !Array.isArray(gameState.tasks)) return;
+// ✅ 1. 確保生涯累計數據存在（兼容舊存檔，自動回補現有進度）
+function ensureCareerStats() {
+  if (!gameState.careerStats) {
+    const myRow = (gameState.leagueTable || []).find(t => t.isUser);
+    const upgradedLevels =
+      (gameState.facilities || []).reduce((s, f) => s + Math.max(0, (f.level || 1) - 1), 0) +
+      (gameState.youthFacilities || []).reduce((s, f) => s + Math.max(0, (f.level || 1) - 1), 0) +
+      (gameState.commercial || []).reduce((s, c) => s + (c.level || 0), 0);
 
-  const stats = gameState.stats || {};
-  const totalWins = stats.wins || 0;
-  const totalGoals = stats.goalsFor || 0;
-  const maxFacilityLv = Math.max(
-    gameState.facilities?.training || 1,
-    gameState.facilities?.medical || 1,
-    gameState.facilities?.youth || 1,
-    gameState.facilities?.stadium || 1
-  );
+    gameState.careerStats = {
+      totalWins: myRow ? (myRow.w || 0) : 0,
+      totalGoals: myRow ? (myRow.gf || 0) : 0,
+      totalCleanSheets: 0,
+      youthSigned: 0,
+      facilityUpgrades: upgradedLevels
+    };
+  }
+  return gameState.careerStats;
+}
+
+// ✅ 2. 每日任務統一觸發器（id: "daily_train" | "daily_scout" | "daily_deal"）
+function markDailyTaskDone(dailyId) {
+  if (!Array.isArray(gameState.dailyTasks)) return;
+  const task = gameState.dailyTasks.find(t => t.id === dailyId);
+  if (task && !task.claimed && task.progress < task.target) {
+    task.progress = task.target;
+    showToast(`✅ 每日任務【${task.title}】已達標！可前往任務中心領取勳章。`);
+  }
+}
+
+// ✅ 3. 新一週開賽時重置「每日任務」與「每週聯賽任務」
+function resetWeeklyAndDailyTasks() {
+  if (Array.isArray(gameState.dailyTasks)) {
+    gameState.dailyTasks.forEach(t => {
+      t.progress = 0;
+      t.claimed = false;
+    });
+  }
+  if (Array.isArray(gameState.tasks)) {
+    gameState.tasks.forEach(t => {
+      if (t.type === "weekly") {
+        t.progress = 0;
+        t.claimed = false;
+      }
+    });
+  }
+}
+
+// ✅ 4. 修復版：統一掃描並更新全部 100 個里程碑進度
+function updateTaskProgress() {
+  if (!Array.isArray(gameState.tasks)) return;
+
+  const stats = ensureCareerStats();
+  let newlyReadyCount = 0;
 
   gameState.tasks.forEach(task => {
-    if (task.completed) return;
+    if (task.claimed || task.type !== "milestone") return;
 
-    // 根據動態生成嘅 ID 前綴自動對應進度
-    if (task.id.startsWith('milestone_wins_')) {
-      task.progress = totalWins;
-    } else if (task.id.startsWith('milestone_goals_')) {
-      task.progress = totalGoals;
-    } else if (task.id.startsWith('milestone_funds_')) {
-      task.progress = gameState.funds;
-    } else if (task.id.startsWith('milestone_facility_')) {
-      task.progress = maxFacilityLv;
-    } else if (task.id.startsWith('milestone_roster_')) {
-      task.progress = gameState.roster.length;
+    const prevProgress = task.progress || 0;
+    let currentVal = prevProgress;
+
+    if (task.id.startsWith("milestone_wins_")) {
+      currentVal = stats.totalWins;
+    } else if (task.id.startsWith("milestone_goals_")) {
+      currentVal = stats.totalGoals;
+    } else if (task.id.startsWith("milestone_cleans_")) {
+      currentVal = stats.totalCleanSheets;
+    } else if (task.id.startsWith("milestone_rep_")) {
+      currentVal = gameState.reputation || 0;
+    } else if (task.id.startsWith("milestone_cash_")) {
+      currentVal = gameState.cash || 0;
+    } else if (task.id.startsWith("milestone_youth_")) {
+      currentVal = stats.youthSigned;
+    } else if (task.id.startsWith("milestone_facilities_")) {
+      currentVal = stats.facilityUpgrades;
     }
 
-    // 檢查是否達標
-    if (task.target && task.progress >= task.target) {
-      task.progress = task.target;
-      task.completed = true;
-      if (task.reward) {
-        gameState.funds += task.reward;
-      }
+    task.progress = Math.min(task.target, Math.max(prevProgress, currentVal));
+
+    if (prevProgress < task.target && task.progress >= task.target) {
+      newlyReadyCount++;
     }
   });
 
-  if (typeof renderTasksTab === 'function') renderTasksTab();
+  if (newlyReadyCount > 0) {
+    showToast(`🏆 達成 ${newlyReadyCount} 項新里程碑成就！請前往「任務中心」領取獎勵！`);
+  }
+
+  if (typeof renderTasksTab === "function") renderTasksTab();
 }
+
 
 /* =========================================================================
    12. localStorage 自動存檔、讀檔與重置系統
@@ -5059,8 +5179,8 @@ function generateWeeklyTransferRumors() {
 function renderTransferRumorsBox() {
   const box = document.getElementById("transfer-rumors-box");
   if (!box) return;
-  
-// 🛡️ 即時清理舊存檔殘留：踢走已加入我隊嘅「自由市場」假傳聞
+
+  // 🛡️ 即時清理舊存檔殘留：踢走已加入我隊嘅「自由市場」假傳聞
   if (Array.isArray(gameState.transferRumors)) {
     const myIds = new Set([
       ...(gameState.squad || []).map(p => p.id),
@@ -5301,7 +5421,7 @@ function submitPersonalContractOffer() {
 function recordWeeklyFinanceSnapshot() {
   if (!gameState.financeHistory) gameState.financeHistory = [];
   const totalWages = (gameState.squad || []).reduce((s, p) => s + (p.wage || 0), 0);
-  const estIncome = 80000 + Math.round((gameState.reputation || 1200) * 50) + 25000;
+  const estIncome = getWeeklyFinanceBreakdown("draw").totalIncome;
   gameState.financeHistory.push({
     round: gameState.currentRound || 1,
     cash: gameState.cash,
@@ -5397,8 +5517,10 @@ function renderFinanceTab() {
     }
 
     const totalWages = (gameState.squad || []).reduce((s, p) => s + (p.wage || 0), 0);
-    const tvSponsor = 80000 + Math.round((gameState.reputation || 1200) * 50);
-    const ticketIncome = 25000 + ((gameState.facilities?.find?.(f => f.id === "stadium")?.level || 1) * 5000);
+    // ✅ 【替換】財務分頁預估收入（以和波為基準預估，與實際結算同步）
+    const estFin = getWeeklyFinanceBreakdown("draw");
+    const tvSponsor = estFin.tvSponsor;
+    const ticketIncome = estFin.ticketIncome;
     const netWeekly = (tvSponsor + ticketIncome) - totalWages;
     const retentionPct = Math.round((gameState.boardRetentionRate || 0.75) * 100);
 
