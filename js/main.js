@@ -2195,7 +2195,185 @@ const FORMATION_COUNTER = {
   "3-5-2": { "4-4-2": 1.10, "4-3-3": 0.95 }
 };
 
-// ✅ 修復版比賽模擬引擎（統一用 energy、不報錯、只扣一次體力）
+// ✅ 1. 開賽儀式感短片（1.2秒自動淡出，讓玩家清楚知道比賽已正式開始）
+function playMatchKickoffBanner(roundNum, opponentName) {
+  const old = document.getElementById("kickoff-banner-overlay");
+  if (old) old.remove();
+
+  const banner = document.createElement("div");
+  banner.id = "kickoff-banner-overlay";
+  banner.style.cssText = `
+    position: fixed; inset: 0; z-index: 9998;
+    background: rgba(8, 15, 30, 0.88); backdrop-filter: blur(4px);
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    color: #fff; transition: opacity 0.35s ease; pointer-events: none;
+  `;
+  banner.innerHTML = `
+    <div style="font-size:13px; letter-spacing:3px; color:#38bdf8; font-weight:800;">MATCH DAY · 第 ${roundNum} 輪</div>
+    <div style="font-size:28px; font-weight:900; color:#eab308; margin:8px 0;">⚔️ ${gameState.custom.club} VS ${opponentName}</div>
+    <div style="font-size:14px; color:#4ade80; font-weight:700;">📢 裁判鳴哨，上半場正式開波！</div>
+  `;
+  document.body.appendChild(banner);
+
+  setTimeout(() => {
+    banner.style.opacity = "0";
+    setTimeout(() => banner.remove(), 380);
+  }, 1100);
+}
+
+// ✅ 2. 計算即時陣容實戰戰力（供上半場開賽 & 半場換人/改陣後重算）
+function calcLiveTeamPower(starters, oppForm, isHome) {
+  let total = 0;
+  starters.forEach(player => {
+    let eff = player.ovr || 50;
+    const curEnergy = player.energy !== undefined ? player.energy : 100;
+    const fitMult = curEnergy >= 70 ? 1.0 : Math.max(0.55, 1 - ((70 - curEnergy) / 100) * 0.75);
+    eff *= fitMult;
+    eff *= 1 + ((player.condition || 5) - 5) * 0.03;
+    if (player.actualPlayedPos && player.pos !== player.actualPlayedPos) eff *= 0.7;
+    if (player.age && player.age > 28) eff += 2;
+    total += eff;
+  });
+
+  let pwr = total / Math.max(1, starters.length);
+  const myForm = typeof currentFormationKey !== "undefined" ? currentFormationKey : "4-3-3";
+  if (FORMATION_COUNTER[myForm] && FORMATION_COUNTER[myForm][oppForm]) {
+    pwr *= FORMATION_COUNTER[myForm][oppForm];
+  }
+  if (isHome) pwr *= 1.05;
+  return pwr;
+}
+
+// ✅ 3. 半場休息更衣室面板（支援即時換人最多 3 人 ＋ 切換陣型 ＋ 調整下半場戰術心態）
+function openHalfTimeModal(userGoals, oppGoals, oppName, onResume) {
+  const old = document.getElementById("halftime-tactics-modal");
+  if (old) old.remove();
+
+  let subsUsed = 0;
+  const maxSubs = 3;
+  let selectedMentality = "balanced";
+
+  const overlay = document.createElement("div");
+  overlay.id = "halftime-tactics-modal";
+  overlay.style.cssText = `
+    position: fixed; inset: 0; z-index: 9999;
+    background: rgba(5, 10, 22, 0.90); backdrop-filter: blur(6px);
+    display: flex; align-items: center; justify-content: center; padding: 14px;
+  `;
+
+  const renderInner = () => {
+    const curStarters = gameState.squad.filter(p => p.isStarter);
+    const curSubs = gameState.squad.filter(p => !p.isStarter);
+
+    const starterOpts = curStarters.map(p =>
+      `<option value="${p.id}">[${p.detailPos || p.pos}] ${p.name} · OVR ${p.ovr} · ⚡${p.energy}%</option>`
+    ).join("");
+
+    const subOpts = curSubs.length > 0
+      ? curSubs.map(p => `<option value="${p.id}">[${p.detailPos || p.pos}] ${p.name} · OVR ${p.ovr} · ⚡${p.energy}%</option>`).join("")
+      : `<option value="">（無可用後備球員）</option>`;
+
+    overlay.innerHTML = `
+      <div style="background:#0f172a; border:2px solid #eab308; border-radius:14px; max-width:560px; width:100%; padding:20px; color:#fff; box-shadow:0 0 30px rgba(0,0,0,0.8);">
+        <div style="text-align:center; border-bottom:1px solid rgba(255,255,255,0.1); padding-bottom:12px; margin-bottom:14px;">
+          <div style="font-size:12px; color:#38bdf8; font-weight:800;">☕ 半場休息 (45') · 更衣室戰術指令</div>
+          <div style="font-size:22px; font-weight:900; color:#eab308; margin-top:4px;">
+            ${gameState.custom.club} ${userGoals} - ${oppGoals} ${oppName}
+          </div>
+        </div>
+
+        <!-- 1. 下半場陣型 & 心態 -->
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px;">
+          <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:10px;">
+            <label style="font-size:11px; color:#94a3b8; display:block; margin-bottom:6px;">📋 切換下半場陣型</label>
+            <select id="ht-formation-select" style="width:100%; background:#1e293b; color:#fff; border:1px solid #334155; padding:7px; border-radius:6px; font-weight:bold;">
+              <option value="4-3-3" ${currentFormationKey === "4-3-3" ? "selected" : ""}>4-3-3（剋 3-5-2）</option>
+              <option value="4-4-2" ${currentFormationKey === "4-4-2" ? "selected" : ""}>4-4-2（剋 4-3-3）</option>
+              <option value="3-5-2" ${currentFormationKey === "3-5-2" ? "selected" : ""}>3-5-2（剋 4-4-2）</option>
+            </select>
+          </div>
+          <div style="background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:10px;">
+            <label style="font-size:11px; color:#94a3b8; display:block; margin-bottom:6px;">🔥 下半場戰術心態</label>
+            <select id="ht-mentality-select" style="width:100%; background:#1e293b; color:#fff; border:1px solid #334155; padding:7px; border-radius:6px; font-weight:bold;">
+              <option value="attack" ${selectedMentality === "attack" ? "selected" : ""}>🔥 全力進攻（攻+30% / 守-15%）</option>
+              <option value="balanced" ${selectedMentality === "balanced" ? "selected" : ""}>⚖️ 均衡控場（攻守平衡）</option>
+              <option value="defend" ${selectedMentality === "defend" ? "selected" : ""}>🛡️ 穩守反擊（守+30% / 攻-15%）</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- 2. 半場即時換人 -->
+        <div style="background:rgba(0,230,118,0.05); border:1px solid rgba(0,230,118,0.25); border-radius:10px; padding:12px; margin-bottom:16px;">
+          <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:8px;">
+            <span style="font-size:12px; font-weight:800; color:#4ade80;">🔄 半場換人調動（換入滿血後備可即時提升戰力）</span>
+            <span style="font-size:11px; color:#eab308; font-weight:bold;">已換 ${subsUsed} / ${maxSubs} 人</span>
+          </div>
+          <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:8px;">
+            <div>
+              <label style="font-size:10px; color:#f87171;">⬇️ 換出正選：</label>
+              <select id="ht-sub-out" style="width:100%; background:#0f172a; color:#fff; border:1px solid #334155; padding:6px; border-radius:6px; font-size:11px; margin-top:3px;">
+                ${starterOpts}
+              </select>
+            </div>
+            <div>
+              <label style="font-size:10px; color:#4ade80;">⬆️ 換入後備：</label>
+              <select id="ht-sub-in" style="width:100%; background:#0f172a; color:#fff; border:1px solid #334155; padding:6px; border-radius:6px; font-size:11px; margin-top:3px;">
+                ${subOpts}
+              </select>
+            </div>
+          </div>
+          <button id="ht-btn-do-sub" class="btn btn-secondary" style="width:100%; padding:7px; font-size:12px;" ${subsUsed >= maxSubs || curSubs.length === 0 ? "disabled" : ""}>
+            🔄 執行換人
+          </button>
+        </div>
+
+        <button id="ht-btn-resume" class="btn btn-primary" style="width:100%; padding:12px; font-size:14px; font-weight:800;">
+          ▶ 確認指令，開展下半場 (45' → 90')
+        </button>
+      </div>
+    `;
+
+    document.getElementById("ht-formation-select").onchange = (e) => {
+      currentFormationKey = e.target.value;
+      const mainSel = document.getElementById("formation-select");
+      if (mainSel) mainSel.value = currentFormationKey;
+      if (typeof renderSquad === "function") renderSquad();
+    };
+
+    document.getElementById("ht-mentality-select").onchange = (e) => {
+      selectedMentality = e.target.value;
+    };
+
+    const subBtn = document.getElementById("ht-btn-do-sub");
+    if (subBtn) {
+      subBtn.onclick = () => {
+        if (subsUsed >= maxSubs) return;
+        const outId = document.getElementById("ht-sub-out").value;
+        const inId = document.getElementById("ht-sub-in").value;
+        const pOut = gameState.squad.find(p => p.id === outId);
+        const pIn = gameState.squad.find(p => p.id === inId);
+        if (!pOut || !pIn) return;
+
+        pOut.isStarter = false; pOut.starter = false;
+        pIn.isStarter = true; pIn.starter = true;
+        subsUsed++;
+        if (typeof renderSquad === "function") renderSquad();
+        showToast(`🔄 半場換人：${pIn.name} (⚡${pIn.energy}%) 入替 ${pOut.name}！`);
+        renderInner();
+      };
+    }
+
+    document.getElementById("ht-btn-resume").onclick = () => {
+      overlay.remove();
+      onResume(selectedMentality);
+    };
+  };
+
+  document.body.appendChild(overlay);
+  renderInner();
+}
+
+// ✅ 全新 FM 2D 實戰跑位與三段式入球軌跡引擎 (v4)
 function startMatchSimulation() {
   if (gameState.currentRound > gameState.totalRounds) {
     openSeasonSummaryModal();
@@ -2208,113 +2386,350 @@ function startMatchSimulation() {
     return;
   }
 
-  // ✅ 【新增】開賽時刷新每日＋每週任務
   if (typeof resetWeeklyAndDailyTasks === "function") {
     resetWeeklyAndDailyTasks();
   }
 
-
   const btn = document.getElementById("btn-play-match");
-  if (btn) btn.disabled = true;
+  if (btn) {
+    btn.disabled = true;
+    btn.innerHTML = "⏳ 比賽進行中...";
+    btn.classList.remove("btn-proceed-active");
+  }
 
   const commentary = document.getElementById("match-commentary");
   if (commentary) commentary.innerHTML = "📢 裁判一聲哨響，上半場正式開球！";
 
   const canvas = document.getElementById("pitch-canvas");
-  const ctx = canvas ? canvas.getContext("2d") : null;
+  if (!canvas) return;
+  const ctx = canvas.getContext("2d");
+  const W = canvas.width || 500;
+  const H = canvas.height || 150;
 
-  let ballX = canvas ? canvas.width / 2 : 150;
-  let ballY = canvas ? canvas.height / 2 : 100;
-  let minute = 0;
-  let userGoals = 0;
-  let oppGoals = 0;
-
-  // 1. 計算我方實戰戰力（統一使用 player.energy，並按耐力 stamina 扣一次體力）
+  // 1. 計算我方實戰戰力並扣減一次體力（保留完整數值系統）
   let myPwr = 0;
   const medLvl = gameState.facilities.find(f => f.id === "medical")?.level || 1;
 
   starters.forEach(player => {
     let playerEff = player.ovr || 50;
     const curEnergy = player.energy !== undefined ? player.energy : 100;
-
-    // 體力 >= 70 發揮 100%，低於 70 先開始遞減（最低保留 55% 戰力）
     const fitMult = curEnergy >= 70 ? 1.0 : Math.max(0.55, 1 - ((70 - curEnergy) / 100) * 0.75);
     playerEff *= fitMult;
 
-    // 狀態微調 (-15% ~ +15%)
     const conditionModifier = 1 + ((player.condition || 5) - 5) * 0.03;
     playerEff *= conditionModifier;
 
-    // 錯位懲罰
-    if (player.actualPlayedPos && player.pos !== player.actualPlayedPos) {
-      playerEff *= 0.7;
-    }
-
-    // 老將經驗加成
-    if (player.age && player.age > 28) {
-      playerEff += 2;
-    }
-
+    if (player.actualPlayedPos && player.pos !== player.actualPlayedPos) playerEff *= 0.7;
+    if (player.age && player.age > 28) playerEff += 2;
     myPwr += playerEff;
 
-    // ✅ 全場只扣這一次體力（耐力 + 醫療中心等級減免，單場約扣 8~16 點）
     const staminaAttr = (player.attributes && player.attributes.stamina) ? player.attributes.stamina : 10;
     const medReduction = (medLvl - 1) * 1.5;
     const loss = Math.max(6, Math.round(18 - staminaAttr * 0.4 - medReduction));
     player.energy = Math.max(10, curEnergy - loss);
   });
-
   myPwr = myPwr / 11;
 
-  // 2. 對手戰力、陣型相剋與主客場加成
-  const currentOpponent = gameState.schedule[gameState.currentRound - 1];
-  let oppPwr = (currentOpponent && currentOpponent.teamOvr) ? currentOpponent.teamOvr : randomInt(72, 83);
+  // 2. 取得本輪賽事與正確主客場方向（curMatch.isHome === true 代表我方在左邊！）
+  const curMatch = gameState.schedule.find(m => m.round === gameState.currentRound);
+  const isUserOnLeft = curMatch ? !!curMatch.isHome : true;
+
+  let oppPwr = 75;
+  if (curMatch && curMatch.opponent && curMatch.opponent.squad && curMatch.opponent.squad.length > 0) {
+    const oppStarters = curMatch.opponent.squad.filter(p => p.isStarter);
+    const pool = oppStarters.length >= 11 ? oppStarters.slice(0, 11) : curMatch.opponent.squad.slice(0, 11);
+    oppPwr = pool.reduce((s, p) => s + (p.ovr || 75), 0) / pool.length;
+  }
 
   const myForm = typeof currentFormationKey !== "undefined" ? currentFormationKey : "4-3-3";
-  const oppForm = (currentOpponent && currentOpponent.formation) ? currentOpponent.formation : "4-4-2";
+  const oppForm = (curMatch && curMatch.opponent && curMatch.opponent.formation) ? curMatch.opponent.formation : "4-4-2";
   if (FORMATION_COUNTER[myForm] && FORMATION_COUNTER[myForm][oppForm]) {
     myPwr *= FORMATION_COUNTER[myForm][oppForm];
   }
+  if (isUserOnLeft) myPwr *= 1.05;
+  else oppPwr *= 1.05;
 
-  if (currentOpponent && currentOpponent.isHome) {
-    myPwr *= 1.05;
-  } else {
-    oppPwr *= 1.05;
+  // 3. 將 FORMATIONS 陣型精準映射到橫向 2D 球場（並綁定真實球員與號碼）
+  function buildTeamDots(formationKey, onLeft, playerList) {
+    const slots = FORMATIONS[formationKey] || FORMATIONS["4-3-3"];
+    return slots.map((slot, idx) => {
+      const p = playerList[idx] || { number: idx + 1, name: `球員 ${idx + 1}`, pos: slot.role === "GK" ? "GK" : "MF" };
+      // slot.top: 82(龍門) -> 16(前鋒)；映射到左隊 x: 26 -> 238
+      const rawX = slot.role === "GK" ? 26 : 45 + ((82 - slot.top) / 70) * 195;
+      const rawY = 16 + (slot.left / 100) * (H - 32);
+      const baseX = onLeft ? rawX : (W - rawX);
+      const baseY = onLeft ? rawY : (H - rawY);
+      return {
+        idx,
+        player: p,
+        role: slot.role,
+        isGK: slot.role === "GK",
+        baseX,
+        baseY,
+        x: baseX,
+        y: baseY,
+        tx: baseX,
+        ty: baseY
+      };
+    });
   }
 
-  // 3. 2D 畫面與文字直播動畫
-  if (typeof clearInterval === "function") clearInterval(simInterval);
+  const oppPlayerPool = (curMatch && curMatch.opponent && curMatch.opponent.squad) ? curMatch.opponent.squad : [];
+  const myDots = buildTeamDots(myForm, isUserOnLeft, starters);
+  const oppDots = buildTeamDots(oppForm, !isUserOnLeft, oppPlayerPool);
 
-  simInterval = setInterval(() => {
-    minute += 15;
+  const leftDots = isUserOnLeft ? myDots : oppDots;
+  const rightDots = isUserOnLeft ? oppDots : myDots;
 
-    if (canvas && ctx) {
-      ballX = Math.random() * (canvas.width - 40) + 20;
-      ballY = Math.random() * (canvas.height - 20) + 10;
-      if (typeof drawPitch === "function") drawPitch(ctx, ballX, ballY);
+  // 4. 比賽狀態與物理動畫變數
+  let minute = 0;
+  let userGoals = 0;
+  let oppGoals = 0;
+  let matchEnded = false;
+  let possession = "left"; // "left" | "right"
+  let carrierDot = leftDots[6];
+
+  const ball = { x: W / 2, y: H / 2, tx: W / 2, ty: H / 2 };
+
+  // 入球三段式動畫狀態機：null -> "pass" (助攻傳波+射手插上) -> "shot" (弧線射門) -> "celebrate" (入網慶祝)
+  let goalSeq = null;
+  let goalBannerText = "";
+  let goalBannerTimer = 0;
+
+  // 繪製乾淨嘅 2D 綠茵草地與球網
+  function drawCleanTurf() {
+    ctx.fillStyle = "#1b4332";
+    ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = "#24553f";
+    for (let i = 0; i < 10; i += 2) {
+      ctx.fillRect((W / 10) * i, 0, W / 10, H);
     }
 
-    if (Math.random() < 0.35) {
-      if (Math.random() * (myPwr + 10) > Math.random() * (oppPwr + 10)) {
-        userGoals++;
-        const scorer = starters[randomInt(0, starters.length - 1)];
-        if (commentary) {
-          commentary.innerHTML = `⚽ <b>${minute}' GOAL!!</b> ${scorer.name} 門前抽射破網！ (${userGoals} - ${oppGoals})`;
+    ctx.strokeStyle = "rgba(255,255,255,0.45)";
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(15, 10, W - 30, H - 20);
+
+    // 中線與中圈
+    ctx.beginPath();
+    ctx.moveTo(W / 2, 10);
+    ctx.lineTo(W / 2, H - 10);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(W / 2, H / 2, 24, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // 左右禁區
+    ctx.strokeRect(15, H / 2 - 40, 48, 80);
+    ctx.strokeRect(15, H / 2 - 22, 18, 44);
+    ctx.strokeRect(W - 63, H / 2 - 40, 48, 80);
+    ctx.strokeRect(W - 33, H / 2 - 22, 18, 44);
+
+    // 左右球門網
+    ctx.strokeStyle = "rgba(255,255,255,0.9)";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(15, H / 2 - 16); ctx.lineTo(8, H / 2 - 16); ctx.lineTo(8, H / 2 + 16); ctx.lineTo(15, H / 2 + 16);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(W - 15, H / 2 - 16); ctx.lineTo(W - 8, H / 2 - 16); ctx.lineTo(W - 8, H / 2 + 16); ctx.lineTo(W - 15, H / 2 + 16);
+    ctx.stroke();
+  }
+
+  // 每幀更新 22 名球員嘅真實戰術跑位（無原地亂震！）
+  function updatePositions() {
+    const ballProgress = (ball.x - W / 2) / (W / 2); // -1 (左禁區) ~ +1 (右禁區)
+
+    const updateTeam = (dots, isLeft) => {
+      const attacking = (possession === "left" && isLeft) || (possession === "right" && !isLeft);
+
+      // 搵出最接近足球嘅防守球員去逼搶
+      let presserIdx = -1;
+      if (!attacking) {
+        let bestDist = Infinity;
+        dots.forEach((d, i) => {
+          if (d.isGK) return;
+          const dist = Math.hypot(d.x - ball.x, d.y - ball.y);
+          if (dist < bestDist) { bestDist = dist; presserIdx = i; }
+        });
+      }
+
+      dots.forEach((d, i) => {
+        if (goalSeq && d === goalSeq.scorerDot) {
+          // 射手衝入對手禁區接應射門！
+          d.tx = goalSeq.shotX;
+          d.ty = goalSeq.shotY;
+        } else if (goalSeq && d === goalSeq.assisterDot) {
+          // 助攻者喺禁區頂策應
+          d.tx = goalSeq.passX;
+          d.ty = goalSeq.passY;
+        } else if (d.isGK) {
+          // 龍門隨球上下封位，射門時飛身撲救
+          d.tx = d.baseX;
+          const targetY = (goalSeq && goalSeq.phase === "shot" && Math.abs(goalSeq.goalX - d.baseX) < 60)
+            ? goalSeq.goalY
+            : (H / 2 + (ball.y - H / 2) * 0.25);
+          d.ty = Math.max(H / 2 - 14, Math.min(H / 2 + 14, targetY));
+        } else if (i === presserIdx && !goalSeq) {
+          // 最近波嘅防守球員主動上前逼搶
+          d.tx = d.baseX + (ball.x - d.baseX) * 0.55;
+          d.ty = d.baseY + (ball.y - d.baseY) * 0.55;
+        } else {
+          // 整體陣型隨控球權與球位平滑前壓／回防
+          const pushShift = ballProgress * 85 + (attacking ? (isLeft ? 28 : -28) : (isLeft ? -18 : 18));
+          const yShift = (ball.y - H / 2) * 0.22;
+          d.tx = Math.max(36, Math.min(W - 36, d.baseX + pushShift));
+          d.ty = Math.max(16, Math.min(H - 16, d.baseY + yShift));
         }
-      } else {
-        oppGoals++;
-        if (commentary) {
-          commentary.innerHTML = `🚨 <b>${minute}' 對手破門！</b> 防線走漏眼失球！ (${userGoals} - ${oppGoals})`;
+
+        // 平滑跑動插值（速度自然、絕不抽搐）
+        const runSpeed = (goalSeq && d === goalSeq.scorerDot) ? 0.14 : 0.065;
+        d.x += (d.tx - d.x) * runSpeed;
+        d.y += (d.ty - d.y) * runSpeed;
+      });
+    };
+
+    updateTeam(leftDots, true);
+    updateTeam(rightDots, false);
+
+    // 更新足球物理軌跡
+    if (goalSeq) {
+      if (goalSeq.phase === "pass") {
+        // 階段 1：助攻者傳球到插上嘅射手腳下
+        goalSeq.t += 0.055;
+        const t = Math.min(1, goalSeq.t);
+        ball.x = goalSeq.passX + (goalSeq.scorerDot.x - goalSeq.passX) * t;
+        ball.y = goalSeq.passY + (goalSeq.scorerDot.y - goalSeq.passY) * t;
+        if (t >= 1) {
+          goalSeq.phase = "shot";
+          goalSeq.t = 0;
+          goalSeq.shotFromX = ball.x;
+          goalSeq.shotFromY = ball.y;
+        }
+      } else if (goalSeq.phase === "shot") {
+        // 階段 2：射手起腳，足球劃出弧線直飛對方網窩！
+        goalSeq.t += 0.045;
+        const t = Math.min(1, goalSeq.t);
+        const cx = (goalSeq.shotFromX + goalSeq.goalX) / 2;
+        const cy = (goalSeq.shotFromY + goalSeq.goalY) / 2 - 22;
+        ball.x = (1 - t) * (1 - t) * goalSeq.shotFromX + 2 * (1 - t) * t * cx + t * t * goalSeq.goalX;
+        ball.y = (1 - t) * (1 - t) * goalSeq.shotFromY + 2 * (1 - t) * t * cy + t * t * goalSeq.goalY;
+        goalSeq.trail.push({ x: ball.x, y: ball.y });
+        if (t >= 1) {
+          goalSeq.phase = "celebrate";
+          goalSeq.t = 0;
+          goalBannerText = goalSeq.banner;
+          goalBannerTimer = 65;
+        }
+      } else if (goalSeq.phase === "celebrate") {
+        goalSeq.t += 0.03;
+        if (goalSeq.t >= 1) {
+          goalSeq = null;
+          ball.x = W / 2; ball.y = H / 2;
+          ball.tx = W / 2; ball.ty = H / 2;
         }
       }
+    } else if (carrierDot) {
+      // 正常傳切：足球飛向持球球員腳下
+      ball.tx = carrierDot.x + (possession === "left" ? 6 : -6);
+      ball.ty = carrierDot.y;
+      ball.x += (ball.tx - ball.x) * 0.14;
+      ball.y += (ball.ty - ball.y) * 0.14;
+    }
+  }
+
+  function drawFrame() {
+    drawCleanTurf();
+
+    // 畫出助攻傳球虛線與金色射門弧線軌跡
+    if (goalSeq) {
+      if (goalSeq.phase === "pass") {
+        ctx.save();
+        ctx.setLineDash([4, 3]);
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.55)";
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.moveTo(goalSeq.passX, goalSeq.passY);
+        ctx.lineTo(ball.x, ball.y);
+        ctx.stroke();
+        ctx.restore();
+      }
+      if (goalSeq.trail && goalSeq.trail.length > 1) {
+        ctx.save();
+        ctx.strokeStyle = "rgba(255, 215, 64, 0.9)";
+        ctx.lineWidth = 3.5;
+        ctx.shadowColor = "#ffd15c";
+        ctx.shadowBlur = 8;
+        ctx.beginPath();
+        ctx.moveTo(goalSeq.trail[0].x, goalSeq.trail[0].y);
+        for (let i = 1; i < goalSeq.trail.length; i++) {
+          ctx.lineTo(goalSeq.trail[i].x, goalSeq.trail[i].y);
+        }
+        ctx.stroke();
+        ctx.restore();
+      }
+    }
+
+    // 畫雙方 22 名球員（帶背號＋清晰邊框）
+    const drawTeamDots = (dots, fillColor, textColor) => {
+      dots.forEach(d => {
+        const isHighlight = goalSeq && (d === goalSeq.scorerDot || d === goalSeq.assisterDot);
+        ctx.save();
+        ctx.fillStyle = d.isGK ? "#10b981" : fillColor;
+        ctx.beginPath();
+        ctx.arc(d.x, d.y, isHighlight ? 7.5 : 6, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = isHighlight ? "#ffffff" : "rgba(0,0,0,0.85)";
+        ctx.lineWidth = isHighlight ? 2 : 1.2;
+        ctx.stroke();
+
+        ctx.fillStyle = d.isGK ? "#000" : textColor;
+        ctx.font = "bold 7.5px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(String(d.player.number || (d.idx + 1)), d.x, d.y + 0.5);
+        ctx.restore();
+      });
+    };
+
+    drawTeamDots(leftDots, "#ffd15c", "#000");  // 主隊（左）：金黃
+    drawTeamDots(rightDots, "#38bdf8", "#000"); // 客隊（右）：天藍
+
+    // 畫足球
+    ctx.save();
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, 4.2, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#000";
+    ctx.lineWidth = 1.2;
+    ctx.stroke();
+    ctx.restore();
+
+    // 入球慶祝橫幅直接疊加於球場上
+    if (goalBannerTimer > 0) {
+      goalBannerTimer--;
+      ctx.save();
+      ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+      ctx.fillRect(W * 0.12, 12, W * 0.76, 26);
+      ctx.strokeStyle = "#ffd15c";
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(W * 0.12, 12, W * 0.76, 26);
+      ctx.fillStyle = "#ffd15c";
+      ctx.font = "bold 11px sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(goalBannerText, W / 2, 25);
+      ctx.restore();
+    }
+  }
+
+  // 啟動 60fps 實時跑位循環
+  function animLoop() {
+    updatePositions();
+    drawFrame();
+    if (!matchEnded || goalSeq || goalBannerTimer > 0) {
+      requestAnimationFrame(animLoop);
     } else {
-      if (commentary) {
-        commentary.innerHTML = `🏃 <b>${minute}'</b> 中場激烈爭頂搶斷，雙方拉鋸中...`;
-      }
-    }
-
-    if (minute >= 90) {
-      clearInterval(simInterval);
       if (btn) {
         btn.disabled = false;
         btn.innerHTML = "⚔️ 開展本週賽事";
@@ -2324,103 +2739,228 @@ function startMatchSimulation() {
         finishMatch(userGoals, oppGoals);
       }
     }
-  }, 1500);
+  }
+  requestAnimationFrame(animLoop);
+
+  // 5. 比賽事件與傳切調度（每 1.8 秒推進 15 分鐘，每 0.6 秒傳一次波）
+  if (typeof clearInterval === "function") clearInterval(simInterval);
+  let subTick = 0;
+
+  simInterval = setInterval(() => {
+    subTick++;
+
+    // 非入球鏡頭時：球喺隊友之間流暢傳遞（模擬實戰滲透）
+    if (!goalSeq && subTick % 3 !== 0) {
+      const teamDots = possession === "left" ? leftDots : rightDots;
+      const outfield = teamDots.slice(1);
+      carrierDot = outfield[randomInt(0, outfield.length - 1)];
+      if (Math.random() < 0.25) {
+        possession = possession === "left" ? "right" : "left";
+      }
+      return;
+    }
+
+    if (goalSeq) return; // 等入球鏡頭播完先繼續推進時間
+
+    minute += 15;
+
+    // 入球事件判定
+    if (Math.random() < 0.38) {
+      const userScored = Math.random() * (myPwr + 10) > Math.random() * (oppPwr + 10);
+      const scoringSide = userScored ? (isUserOnLeft ? "left" : "right") : (isUserOnLeft ? "right" : "left");
+      const scoringDots = scoringSide === "left" ? leftDots : rightDots;
+      possession = scoringSide;
+
+      // 優先揀前鋒/中場入波、中場/翼鋒助攻
+      const fwDots = scoringDots.filter(d => !d.isGK && (d.role.includes("ST") || d.role.includes("W")));
+      const mfDots = scoringDots.filter(d => !d.isGK && d.role.includes("M"));
+      const scorerPool = fwDots.length > 0 ? fwDots : scoringDots.slice(1);
+      const scorerDot = scorerPool[randomInt(0, scorerPool.length - 1)];
+
+      const assistPool = mfDots.filter(d => d !== scorerDot);
+      const fallbackAssist = scoringDots.slice(1).filter(d => d !== scorerDot);
+      const assisterDot = assistPool.length > 0
+        ? assistPool[randomInt(0, assistPool.length - 1)]
+        : fallbackAssist[randomInt(0, fallbackAssist.length - 1)];
+
+      // 100% 射向【對方】龍門！（左隊射右網 W-11，右隊射左網 11）
+      const targetGoalX = scoringSide === "left" ? (W - 11) : 11;
+      const targetGoalY = H / 2 + randomInt(-11, 11);
+      const shotX = scoringSide === "left" ? (W - 68) : 68;
+      const shotY = H / 2 + randomInt(-26, 26);
+      const passX = scoringSide === "left" ? (W - 145) : 145;
+      const passY = H / 2 + randomInt(-38, 38);
+
+      if (userScored) {
+        userGoals++;
+        if (commentary) {
+          commentary.innerHTML = `⚽ <b>${minute}' GOAL!!</b> 【${scorerDot.player.name}】接應【${assisterDot.player.name}】妙傳插上禁區破網！ (${userGoals} - ${oppGoals})`;
+        }
+      } else {
+        oppGoals++;
+        if (commentary) {
+          commentary.innerHTML = `🚨 <b>${minute}' 對手破門！</b> 【${scorerDot.player.name}】接應【${assisterDot.player.name}】直線抽射入網！ (${userGoals} - ${oppGoals})`;
+        }
+      }
+
+      goalSeq = {
+        phase: "pass",
+        t: 0,
+        assisterDot,
+        scorerDot,
+        passX,
+        passY,
+        shotX,
+        shotY,
+        goalX: targetGoalX,
+        goalY: targetGoalY,
+        trail: [],
+        banner: `⚽ ${minute}' GOAL! ${scorerDot.player.name} (助攻: ${assisterDot.player.name})`
+      };
+    } else {
+      // 普通攻防拉鋸
+      possession = Math.random() < (myPwr / (myPwr + oppPwr))
+        ? (isUserOnLeft ? "left" : "right")
+        : (isUserOnLeft ? "right" : "left");
+      const activeDots = possession === "left" ? leftDots : rightDots;
+      carrierDot = activeDots[randomInt(3, 10)];
+
+      if (commentary) {
+        const msgs = [
+          `🏃 <b>${minute}'</b> 雙方陣型緊湊推進，中場展開短傳滲透！`,
+          `🛡️ <b>${minute}'</b> 邊路傳中入禁區，被防守中堅搶先頭槌解圍。`,
+          `⚡ <b>${minute}'</b> 中場攔截成功，全隊隨即壓上發動快速反擊！`
+        ];
+        commentary.innerHTML = msgs[randomInt(0, msgs.length - 1)];
+      }
+    }
+
+    if (minute >= 90) {
+      clearInterval(simInterval);
+      matchEnded = true;
+    }
+  }, 600);
 }
 
 
-function drawPitch(ctx, bx, by) {
-  // 1. Draw green stripes turf
-  ctx.fillStyle = "#1b4332";
-  ctx.fillRect(0, 0, 500, 150);
+// ✅ 【HD 高清重繪 + 射門進球動畫】
+function drawPitch(ctx, bx, by, showGoalText = false) {
+  const canvas = ctx.canvas;
 
-  ctx.fillStyle = "#2d6a4f";
-  for (let i = 0; i < 10; i++) {
-    if (i % 2 === 0) {
-      ctx.fillRect(i * 50, 0, 25, 150);
-    }
+  // 1. 啟用 HD 像素適配（解決低清核突問題）
+  const dpr = window.devicePixelRatio || 1;
+  const rect = canvas.getBoundingClientRect();
+  if (canvas.width !== rect.width * dpr || canvas.height !== rect.height * dpr) {
+    canvas.width = rect.width * dpr;
+    canvas.height = rect.height * dpr;
+    ctx.scale(dpr, dpr);
   }
 
-  // 2. Outer boundary line
-  ctx.strokeStyle = "rgba(255,255,255,0.4)";
+  const w = rect.width;
+  const h = rect.height;
+
+  // 2. 繪製精美草地
+  ctx.fillStyle = "#1e3f20"; // 暗綠色背景
+  ctx.fillRect(0, 0, w, h);
+
+  // 繪製草皮淺綠色條紋
+  ctx.fillStyle = "#244b26";
+  const stripeWidth = w / 6;
+  for (let i = 0; i < 6; i += 2) {
+    ctx.fillRect(i * stripeWidth, 0, stripeWidth, h);
+  }
+
+  // 3. 繪製球場白線
+  ctx.strokeStyle = "rgba(255, 255, 255, 0.5)";
   ctx.lineWidth = 1.5;
-  ctx.strokeRect(15, 10, 470, 130);
 
-  // Center division
+  // 邊線
+  ctx.strokeRect(10, 10, w - 20, h - 20);
+
+  // 中線與中圈
   ctx.beginPath();
-  ctx.moveTo(250, 10);
-  ctx.lineTo(250, 140);
+  ctx.moveTo(w / 2, 10);
+  ctx.lineTo(w / 2, h - 10);
   ctx.stroke();
 
-  // Center Circle
   ctx.beginPath();
-  ctx.arc(250, 75, 25, 0, Math.PI * 2);
+  ctx.arc(w / 2, h / 2, 35, 0, Math.PI * 2);
   ctx.stroke();
 
-  // Boxes
-  ctx.strokeRect(15, 35, 45, 80);
-  ctx.strokeRect(15, 50, 15, 50);
-  ctx.strokeRect(440, 35, 45, 80);
-  ctx.strokeRect(470, 50, 15, 50);
+  // 左側禁區 (我方球門)
+  ctx.strokeRect(10, h / 2 - 40, 35, 80);
+  // 右側禁區 (對方球門)
+  ctx.strokeRect(w - 45, h / 2 - 40, 35, 80);
 
-  // Goal nets
-  ctx.strokeStyle = "rgba(255,255,255,0.8)";
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(15, 60); ctx.lineTo(10, 60); ctx.lineTo(10, 90); ctx.lineTo(15, 90);
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.moveTo(485, 60); ctx.lineTo(490, 60); ctx.lineTo(490, 90); ctx.lineTo(485, 90);
-  ctx.stroke();
+  // 4. 繪製兩隊球員位置 (不再使用粗糙圓點，改為高畫質有陰影的精緻小圓鈕)
+  const starters = gameState.squad.filter(p => p.isStarter);
+  starters.forEach((p, idx) => {
+    // 簡單模擬球員在左半場
+    const px = 40 + (idx % 4) * 35;
+    const py = 25 + (idx % 3) * 50;
 
-  // 3. Render Home and Away Player dots realistically chasing/defending around the ball!
-  const numPlayers = 5;
-  const homeColor = "#ffd15c";
-  const awayColor = "#38bdf8";
-
-  for (let i = 0; i < numPlayers; i++) {
-    // Home Player Dot
-    let hx = 100 + i * 30 + (bx - 250) * 0.2 + Math.sin(i + bx / 10) * 15;
-    let hy = 30 + i * 22 + (by - 75) * 0.2 + Math.cos(i + by / 10) * 15;
-    hx = Math.max(25, Math.min(475, hx));
-    hy = Math.max(15, Math.min(135, hy));
-
-    ctx.fillStyle = homeColor;
+    ctx.save();
+    ctx.shadowBlur = 4;
+    ctx.shadowColor = "rgba(0,0,0,0.4)";
+    ctx.fillStyle = "#f59e0b"; // 我方亮黃色
     ctx.beginPath();
-    ctx.arc(hx, hy, 4, 0, Math.PI * 2);
+    ctx.arc(px, py, 5, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = "#000";
-    ctx.lineWidth = 1;
-    ctx.stroke();
+    ctx.restore();
+  });
 
-    // Away Player Dot
-    let ax = 280 + i * 30 + (bx - 250) * 0.2 + Math.cos(i + bx / 10) * 15;
-    let ay = 30 + i * 22 + (by - 75) * 0.2 + Math.sin(i + by / 10) * 15;
-    ax = Math.max(25, Math.min(475, ax));
-    ay = Math.max(15, Math.min(135, ay));
-
-    ctx.fillStyle = awayColor;
+  // 模擬對手球員在右半場
+  for (let i = 0; i < 11; i++) {
+    const ox = w - 40 - (i % 4) * 35;
+    const oy = 25 + (i % 3) * 50;
+    ctx.save();
+    ctx.shadowBlur = 4;
+    ctx.shadowColor = "rgba(0,0,0,0.4)";
+    ctx.fillStyle = "#38bdf8"; // 對手亮藍色
     ctx.beginPath();
-    ctx.arc(ax, ay, 4, 0, Math.PI * 2);
+    ctx.arc(ox, oy, 5, 0, Math.PI * 2);
     ctx.fill();
-    ctx.strokeStyle = "#000";
-    ctx.lineWidth = 1;
-    ctx.stroke();
+    ctx.restore();
   }
 
-  // 4. Detailed White Match Ball
+  // 5. 繪製足球（白球帶黑影）
+  ctx.save();
+  ctx.shadowBlur = 8;
+  ctx.shadowColor = "rgba(0, 0, 0, 0.6)";
   ctx.fillStyle = "#ffffff";
   ctx.beginPath();
-  ctx.arc(bx, by, 5, 0, Math.PI * 2);
+  ctx.arc(bx, by, 4.5, 0, Math.PI * 2);
   ctx.fill();
-  ctx.strokeStyle = "#000";
-  ctx.lineWidth = 1.5;
-  ctx.stroke();
 
-  ctx.fillStyle = "#000000";
-  ctx.beginPath();
-  ctx.arc(bx, by, 1.5, 0, Math.PI * 2);
-  ctx.fill();
+  // 足球表皮細節
+  ctx.strokeStyle = "#000000";
+  ctx.lineWidth = 0.5;
+  ctx.stroke();
+  ctx.restore();
+
+  // 6. 震撼的 「GOAL!!」 螢幕文字特效
+  if (showGoalText) {
+    ctx.save();
+    ctx.fillStyle = "rgba(0, 0, 0, 0.4)";
+    ctx.fillRect(10, 10, w - 20, h - 20); // 背景微暗
+
+    ctx.fillStyle = "#f59e0b"; // 閃耀黃金字
+    ctx.font = "italic bold 32px sans-serif";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.shadowBlur = 15;
+    ctx.shadowColor = "#f59e0b";
+
+    // 每半秒閃爍一次
+    if (Math.floor(Date.now() / 300) % 2 === 0) {
+      ctx.fillText("⚽ GOAL !!!", w / 2, h / 2);
+    } else {
+      ctx.fillText("🔥 GOAL !!!", w / 2, h / 2);
+    }
+    ctx.restore();
+  }
 }
+
 
 // ✅ 統一每週基礎收入公式（供比賽結算與財務頁共用）
 function getWeeklyFinanceBreakdown(matchResult = "draw") {
@@ -2542,7 +3082,7 @@ function finishMatch(userGoals, oppGoals) {
   gameState.reputation = Math.max(100, gameState.reputation + reputationGain);
 
   // 建議 1: 隨機突發基建事件 (每週結算後 20% 機率觸發)
-  if (Math.random() < 0.20) {
+  if (Math.random() < 0.40) {
     setTimeout(() => { triggerRandomEvent(); }, 2000);
   }
 
@@ -4047,6 +4587,7 @@ if (typeof switchTab === "function") {
    建議 1: 隨機突發事件與票價定價權控制
    ========================================================================= */
 
+// ✅ 升級版：20 個 Football Manager 風格真實足球隨機事件系統
 function triggerRandomEvent() {
   const modal = document.getElementById("event-modal");
   const title = document.getElementById("event-title");
@@ -4054,61 +4595,466 @@ function triggerRandomEvent() {
   const choices = document.getElementById("event-choices");
   if (!modal || !desc || !choices) return;
 
+  const starters = (gameState.squad || []).filter(p => p.isStarter);
+  const bench = (gameState.squad || []).filter(p => !p.isStarter);
+  const pickRandom = arr => (arr && arr.length > 0 ? arr[Math.floor(Math.random() * arr.length)] : null);
+
+  const star = pickRandom(starters) || pickRandom(gameState.squad) || { name: "主力隊長", energy: 80, ovr: 72, wage: 5000 };
+  const subPlayer = pickRandom(bench) || star;
+  const youngPlayer = pickRandom((gameState.squad || []).filter(p => p.age <= 22)) || subPlayer;
+  const veteran = pickRandom((gameState.squad || []).filter(p => p.age >= 27)) || star;
+  const oppClub = pickRandom(OPPONENTS_DATA) || { name: "聯賽勁旅", badge: "⚔️" };
+
+  const closeAndRefresh = (msg) => {
+    modal.style.display = "none";
+    updateHeaderUI();
+    if (typeof renderSquad === "function") renderSquad();
+    if (typeof renderYouthTab === "function") renderYouthTab();
+    if (typeof saveGame === "function") saveGame();
+    if (msg) showToast(msg);
+  };
+
   const events = [
+    // 1. 基建：水管爆裂
     {
       title: "💧 訓練中心水管爆裂！",
-      desc: "球會訓練中心突然發生嚴重漏水，部分器械進水受損！如果不花費 $10,000 緊急搶修，接下來兩週所有球員的專項加練效率將暴跌 50%！",
+      desc: "訓練基地室內健身房突然爆水管，部分器材受潮。若不花 $10,000 搶修，未來兩週專項訓練效率將跌 50%。",
       choices: [
         {
-          text: "💰 花費 $10,000 進行搶修",
-          action: () => {
-            if (gameState.cash >= 10000) {
-              gameState.cash -= 10000;
-              updateHeaderUI();
-              showToast("🔧 修復完畢！訓練效率完好如初！");
-              modal.style.display = "none";
-            } else {
-              showToast("⚠️ 球會資金不足以支付搶修費用！");
-            }
+          text: "💰 花費 $10,000 緊急搶修", action: () => {
+            if (gameState.cash < 10000) return showToast("⚠️ 資金不足 $10,000！");
+            gameState.cash -= 10000;
+            closeAndRefresh("🔧 搶修完成！訓練效率維持 100%。");
           }
         },
         {
-          text: "❌ 暫不修復（降低兩週訓練效率 50%）",
-          action: () => {
+          text: "⏳ 暫不處理（兩週訓練效率 -50%）", action: () => {
             gameState.leakageWeeks = 2;
-            showToast("⚠️ 訓練效率降低 50%，持續 2 週！");
-            modal.style.display = "none";
+            closeAndRefresh("⚠️ 訓練中心漏水，未來兩週訓練效率減半。");
           }
         }
       ]
     },
+    // 2. 基建：草皮老化
     {
-      title: "🌱 主場草皮維護不善！",
-      desc: "由於最近天氣驟變，主場草皮保養不當，導致 1 名主力在訓練中輕微絆倒受傷！體力瞬間降至 50%！",
+      title: "🌱 主場草皮保養告急",
+      desc: `連日大雨令主場草皮變得鬆軟，隊醫警告主力 ${star.name} 容易扭傷。`,
       choices: [
         {
-          text: "😞 接受事實（將其下放並調度輪換）",
-          action: () => {
-            const starters = gameState.squad.filter(p => p.isStarter);
-            if (starters.length > 0) {
-              const unlucky = starters[Math.floor(Math.random() * starters.length)];
-              unlucky.energy = 50;
-              if (unlucky.attributes) unlucky.attributes.stamina = Math.max(1, unlucky.attributes.stamina - 2);
-              showToast(`🤕 【${unlucky.name}】體力降至 50%！`);
-            }
-            modal.style.display = "none";
+          text: "💰 花 $8,000 請草皮專家連夜翻新", action: () => {
+            if (gameState.cash < 8000) return showToast("⚠️ 資金不足 $8,000！");
+            gameState.cash -= 8000;
+            gameState.reputation += 40;
+            closeAndRefresh("🌿 草皮煥然一新，球會專業度聲望 +40！");
+          }
+        },
+        {
+          text: "😞 照常使用（主力體力降至 55%）", action: () => {
+            star.energy = Math.min(star.energy || 100, 55);
+            closeAndRefresh(`🤕 ${star.name} 喺爛地操練輕微拉傷，體力降至 55%。`);
+          }
+        }
+      ]
+    },
+    // 3. FM 經典：後備投訴上場時間
+    {
+      title: `🗣️ ${subPlayer.name} 敲門投訴缺乏上陣機會`,
+      desc: `後備球員 ${subPlayer.name} 走入領隊辦公室：「領隊，我最近狀態唔錯，但一直坐冷板凳，我需要更多正選時間！」`,
+      choices: [
+        {
+          text: "🤝 安撫承諾給予輪換機會（士氣大升，體力回滿）", action: () => {
+            subPlayer.morale = "極度高昂";
+            subPlayer.energy = 100;
+            closeAndRefresh(`💚 ${subPlayer.name} 滿意離開，狀態回勇！`);
+          }
+        },
+        {
+          text: "😤 強硬回應：「靠實力爭取正選！」（全隊紀律嚴明，聲望 +30）", action: () => {
+            subPlayer.morale = "不滿";
+            gameState.reputation += 30;
+            closeAndRefresh(`🔥 你展現領隊威嚴，但 ${subPlayer.name} 士氣下滑。`);
+          }
+        },
+        {
+          text: "🏷️ 直接將佢掛牌出售", action: () => {
+            subPlayer.isTransferListed = true;
+            subPlayer.morale = "低落";
+            closeAndRefresh(`🏷️ 已將 ${subPlayer.name} 放入轉會掛牌名單。`);
+          }
+        }
+      ]
+    },
+    // 4. FM 經典：球員夜蒲被影到
+    {
+      title: `🍺 頭條醜聞！${star.name} 賽前蒲吧被狗仔隊斷正`,
+      desc: `小報刊登咗 ${star.name} 深夜離開夜店嘅相片，更衣室同球迷都等緊你表態處理。`,
+      choices: [
+        {
+          text: "⚖️ 依隊規罰款 $8,000（充公入球會金庫，聲望 +60）", action: () => {
+            gameState.cash += 8000;
+            gameState.reputation += 60;
+            star.morale = "一般";
+            closeAndRefresh(`⚖️ 嚴明執法！球會進帳罰款 $8,000，球迷讚賞有紀律！`);
+          }
+        },
+        {
+          text: "🤫 私下口頭警告（保住球員士氣，但聲望 -50）", action: () => {
+            gameState.reputation = Math.max(100, gameState.reputation - 50);
+            star.morale = "極度高昂";
+            closeAndRefresh(`🤫 ${star.name} 感激你網開一面，但媒體批評治軍偏鬆。`);
+          }
+        }
+      ]
+    },
+    // 5. 商業：地區贊助商
+    {
+      title: "💰 區域品牌緊急贊助邀約",
+      desc: "一間新興能量飲品品牌想喺主場廣告板落一星期特約廣告，願意即刻開出一張 $35,000 支票。",
+      choices: [
+        {
+          text: "✍️ 照單全收！（現金 +$35,000，聲望 +30）", action: () => {
+            gameState.cash += 35000;
+            gameState.reputation += 30;
+            closeAndRefresh("💰 贊助費 $35,000 已火速到帳！");
+          }
+        },
+        {
+          text: "🎙️ 要求對方加碼搞球迷見面會（現金 +$20,000，聲望 +120）", action: () => {
+            gameState.cash += 20000;
+            gameState.reputation += 120;
+            closeAndRefresh("🎉 商業＋球迷雙贏！獲得 $20,000 同聲望 +120！");
+          }
+        }
+      ]
+    },
+    // 6. 商業：海外表演賽
+    {
+      title: "✈️ 海外商業友誼賽邀約",
+      desc: "海外主辦方出價 $55,000 邀請球隊喺週中飛過去踢一場商業表演賽，但長途機程會消耗全隊體力。",
+      choices: [
+        {
+          text: "💵 飛去掘金！（現金 +$55,000，全隊體力 -18%）", action: () => {
+            gameState.cash += 55000;
+            gameState.squad.forEach(p => p.energy = Math.max(25, (p.energy || 100) - 18));
+            closeAndRefresh("✈️ 商業賽大賺 $55,000！記得幫主力做水療回復體力。");
+          }
+        },
+        {
+          text: "🛡️ 拒絕邀約，專心備戰聯賽（全隊體力 +10%）", action: () => {
+            gameState.squad.forEach(p => p.energy = Math.min(100, (p.energy || 100) + 10));
+            closeAndRefresh("💪 留守基地休養生息，全隊體力回復 +10%！");
+          }
+        }
+      ]
+    },
+    // 7. FM 經典：老將傳承 Mentoring
+    {
+      title: `👴 更衣室師徒傳承：${veteran.name} 指導 ${youngPlayer.name}`,
+      desc: `老將 ${veteran.name} 主動喺操練後留低，幫年輕球員 ${youngPlayer.name} 分析走位同決斷細節。`,
+      choices: [
+        {
+          text: "🌟 安排正式一對一指導（小將 OVR +1，精神屬性上升！）", action: () => {
+            youngPlayer.att = Math.min(youngPlayer.pot || 95, (youngPlayer.att || youngPlayer.ovr) + 1);
+            youngPlayer.def = Math.min(youngPlayer.pot || 95, (youngPlayer.def || youngPlayer.ovr) + 1);
+            youngPlayer.ovr = Math.min(youngPlayer.pot || 95, youngPlayer.ovr + 1);
+            if (youngPlayer.attributes) youngPlayer.attributes.decisions = Math.min(20, youngPlayer.attributes.decisions + 2);
+            veteran.morale = "極度高昂";
+            closeAndRefresh(`📈 ${youngPlayer.name} 獲益良多，OVR 升至 ${youngPlayer.ovr}！`);
+          }
+        },
+        {
+          text: "📣 叫佢哋分享俾全隊（全隊士氣提升，聲望 +40）", action: () => {
+            gameState.squad.forEach(p => p.morale = "極度高昂");
+            gameState.reputation += 40;
+            closeAndRefresh("👏 更衣室氣氛極佳，全隊士氣高昂！");
+          }
+        }
+      ]
+    },
+    // 8. 媒體：死敵賽前嘴炮
+    {
+      title: `📰 ${oppClub.badge} ${oppClub.name} 領隊賽前公開挑釁！`,
+      desc: `${oppClub.name} 領隊喺記者會寸你：「佢哋套戰術好易睇穿，根本未夠班爭標。」記者問你有咩回應。`,
+      choices: [
+        {
+          text: "🔥 霸氣反擊：「球場上見真章！」（全隊士氣爆棚，外交 -12）", action: () => {
+            if (typeof adjustClubRelation === "function") adjustClubRelation(oppClub.name, -12);
+            gameState.squad.forEach(p => p.morale = "極度高昂");
+            gameState.reputation += 50;
+            closeAndRefresh(`🔥 球迷拍爛手掌！全隊士氣高昂（與 ${oppClub.name} 關係 -12）。`);
+          }
+        },
+        {
+          text: "🎩 保持風度禮貌回應（聲望 +90，外交 +8）", action: () => {
+            if (typeof adjustClubRelation === "function") adjustClubRelation(oppClub.name, 8);
+            gameState.reputation += 90;
+            closeAndRefresh("🎩 盡顯大師風範，媒體大讚你冷靜成熟（聲望 +90）！");
+          }
+        }
+      ]
+    },
+    // 9. 醫療：FIFA 病毒（國家隊徵召）
+    {
+      title: `🌍 國際賽期徵召：${star.name} 入選國家隊！`,
+      desc: `國家隊向 ${star.name} 發出徵召令，代表國家出戰有助提升球會知名度，但歸隊後體能會大幅下滑。`,
+      choices: [
+        {
+          text: "✈️ 大方放人報效國家（聲望 +130，球員體力 -22%）", action: () => {
+            gameState.reputation += 130;
+            star.energy = Math.max(20, (star.energy || 100) - 22);
+            closeAndRefresh(`🌍 ${star.name} 代表國家隊表現搶眼，球會聲望 +130！`);
+          }
+        },
+        {
+          text: "🩺 報稱輕微傷患申請退隊（保住體力，但聲望 -50）", action: () => {
+            gameState.reputation = Math.max(100, gameState.reputation - 50);
+            star.energy = Math.min(100, (star.energy || 100) + 10);
+            closeAndRefresh(`🛡️ ${star.name} 留隊休養，成功避過 FIFA 病毒！`);
+          }
+        }
+      ]
+    },
+    // 10. 媒體：串流紀錄片《All or Nothing》
+    {
+      title: "📺 串流巨頭邀請拍攝球會紀錄片！",
+      desc: "知名串流平台想跟拍你嘅更衣室幕後故事，願意支付 $65,000 版權費並大幅推高球會聲望，但鏡頭壓力會令球員較疲累。",
+      choices: [
+        {
+          text: "🎬 簽約開拍！（資金 +$65,000，聲望 +150，全隊體力 -10%）", action: () => {
+            gameState.cash += 65000;
+            gameState.reputation += 150;
+            gameState.squad.forEach(p => p.energy = Math.max(30, (p.energy || 100) - 10));
+            closeAndRefresh("🎬 紀錄片大獲好評！進帳 $65,000 同聲望 +150！");
+          }
+        },
+        {
+          text: "🚪 謝絕拍攝，保護更衣室私隱（全隊士氣穩定）", action: () => {
+            gameState.squad.forEach(p => p.morale = "高昂");
+            closeAndRefresh("🔒 你以球隊競技為先，贏得更衣室尊重。");
+          }
+        }
+      ]
+    },
+    // 11. 青訓奇遇：街頭天才試訓
+    {
+      title: "🌟 街頭足球奇才上門試訓！",
+      desc: "球探喺本地街場發現一名 17 歲無約少年，腳法極具靈氣，只需 $15,000 註冊補貼即可收入青訓學院（保證 POT 84+）！",
+      choices: [
+        {
+          text: "✍️ 支付 $15,000 即刻收入青訓學院", action: () => {
+            if (gameState.cash < 15000) return showToast("⚠️ 資金不足 $15,000！");
+            gameState.cash -= 15000;
+            const posList = ["DF", "MF", "FW"];
+            const gem = createSinglePlayer(posList[randomInt(0, 2)], 60, 68, 84, randomInt(40, 88), gameState.custom.club, 17);
+            gem.isYouth = true;
+            gem.squadRole = "青訓學徒";
+            gem.scouted = true;
+            if (!gameState.youthAcademy) gameState.youthAcademy = [];
+            gameState.youthAcademy.unshift(gem);
+            closeAndRefresh(`🌟 簽入街頭天才 ${gem.name} (OVR ${gem.ovr} / POT ${gem.pot})，已加入青訓學院！`);
+          }
+        },
+        { text: "❌ 禮貌婉拒，留錢周轉", action: () => closeAndRefresh("ℹ️ 已婉拒試訓邀請。") }
+      ]
+    },
+    // 12. 球迷互動：社區慈善日
+    {
+      title: "❤️ 社區青少年足球慈善日",
+      desc: "本地學校邀請球會舉辦社區足球同樂日，投入少許經費可大幅提升球會喺社區嘅口碑同球迷忠誠度。",
+      choices: [
+        {
+          text: "🎁 撥款 $8,000 舉辦大型慈善日（聲望 +180）", action: () => {
+            if (gameState.cash < 8000) return showToast("⚠️ 資金不足 $8,000！");
+            gameState.cash -= 8000;
+            gameState.reputation += 180;
+            closeAndRefresh("❤️ 活動空前成功！球會聲望大升 +180 ★！");
+          }
+        },
+        {
+          text: "⚽ 派青年軍簡單出席（免費，聲望 +40）", action: () => {
+            gameState.reputation += 40;
+            closeAndRefresh("👏 簡單而溫馨嘅社區活動，聲望 +40。");
+          }
+        }
+      ]
+    },
+    // 13. 球探情報：秘密經紀人兜售
+    {
+      title: "🕵️ 超級經紀人兜售獨家球探情報",
+      desc: "一位人脈極廣嘅足球經紀人願意用 $12,000 賣出佢手頭上嘅南美／歐洲球探名單（折合 🎖️x2 球探勳章）。",
+      choices: [
+        {
+          text: "💳 花 $12,000 購入（獲得 🎖️x2 球探勳章）", action: () => {
+            if (gameState.cash < 12000) return showToast("⚠️ 資金不足 $12,000！");
+            gameState.cash -= 12000;
+            gameState.scoutTokens = (gameState.scoutTokens || 0) + 2;
+            closeAndRefresh("🎖️ 成功購入獨家情報，獲得 2 枚球探勳章！");
+          }
+        },
+        { text: "🙅 唔信經紀人，留返啲現金", action: () => closeAndRefresh("ℹ️ 已婉拒經紀人推銷。") }
+      ]
+    },
+    // 14. 醫療：冷凍療法恢復
+    {
+      title: "🧊 運動科學專家提供冷凍恢復療程",
+      desc: "一家運動醫學機構想以試用優惠價 $6,000，幫你全隊正選進行頂級液氮冷凍恢復（全隊體力即時 +25%）。",
+      choices: [
+        {
+          text: "🧊 花 $6,000 幫全隊做恢復（全隊體力 +25%）", action: () => {
+            if (gameState.cash < 6000) return showToast("⚠️ 資金不足 $6,000！");
+            gameState.cash -= 6000;
+            gameState.squad.forEach(p => p.energy = Math.min(100, (p.energy || 100) + 25));
+            closeAndRefresh("⚡ 療程見效！全隊體力即時回復 +25%！");
+          }
+        },
+        { text: "🚶 唔需要，靠自然休息", action: () => closeAndRefresh("ℹ️ 已婉拒療程推廣。") }
+      ]
+    },
+    // 15. 商業喜訊：球衣賣斷市
+    {
+      title: `👕 ${star.name} 球衣突然全球賣斷市！`,
+      desc: `因為 ${star.name} 最近喺社交媒體嘅精彩片斷瘋傳，球會網店湧入大量海外訂單！`,
+      choices: [
+        {
+          text: "🤑 加印發售！（現金 +$32,000，聲望 +80）", action: () => {
+            gameState.cash += 32000;
+            gameState.reputation += 80;
+            closeAndRefresh(`🔥 ${star.name} 帶貨能力驚人！進帳 $32,000，聲望 +80！`);
+          }
+        }
+      ]
+    },
+    // 16. 董事會支援／救命注資
+    {
+      title: "💼 董事會召開臨時財政會議",
+      desc: gameState.cash < 80000
+        ? "主席見球會流動資金偏緊，決定向你提供一筆緊急營運補貼，助你渡過難關！"
+        : "董事會滿意你近期嘅營運紀律，決定發放一筆特別營運獎金或球探支援！",
+      choices: [
+        {
+          text: "💵 選擇 $50,000 現金營運補貼", action: () => {
+            gameState.cash += 50000;
+            closeAndRefresh("💰 董事會 $50,000 特別撥款已入帳！");
+          }
+        },
+        {
+          text: "🎖️ 選擇 3 枚頂級球探勳章", action: () => {
+            gameState.scoutTokens = (gameState.scoutTokens || 0) + 3;
+            closeAndRefresh("🎖️ 獲董事會批出 3 枚頂級球探勳章！");
+          }
+        }
+      ]
+    },
+    // 17. 外交：友好球會合訓
+    {
+      title: `🤝 ${oppClub.badge} ${oppClub.name} 邀請舉辦聯合訓練營`,
+      desc: `${oppClub.name} 希望同你進行兩日閉門合訓交流，對雙方戰術磨合同外交關係都有好處。`,
+      choices: [
+        {
+          text: "💪 接受邀請並投入 $10,000 升級特訓（隨機 2 名球員 OVR +1，外交 +12）", action: () => {
+            if (gameState.cash < 10000) return showToast("⚠️ 資金不足 $10,000！");
+            gameState.cash -= 10000;
+            if (typeof adjustClubRelation === "function") adjustClubRelation(oppClub.name, 12);
+            [star, youngPlayer].forEach(p => {
+              if (p && p.ovr < (p.pot || 95)) {
+                p.ovr += 1;
+                p.att = Math.min(p.pot || 95, (p.att || p.ovr) + 1);
+                p.def = Math.min(p.pot || 95, (p.def || p.ovr) + 1);
+              }
+            });
+            closeAndRefresh(`📈 合訓成果豐碩！與 ${oppClub.name} 關係 +12，球員實力提升！`);
+          }
+        },
+        {
+          text: "🤝 輕鬆交流（免費，全隊體力 +10%，外交 +6）", action: () => {
+            if (typeof adjustClubRelation === "function") adjustClubRelation(oppClub.name, 6);
+            gameState.squad.forEach(p => p.energy = Math.min(100, (p.energy || 100) + 10));
+            closeAndRefresh(`🤝 輕鬆完成交流，與 ${oppClub.name} 關係 +6！`);
+          }
+        }
+      ]
+    },
+    // 18. 更衣室風波：訓練場衝突
+    {
+      title: `⚡ 訓練場衝突！${star.name} 與 ${subPlayer.name} 剷波起爭執`,
+      desc: "隊內分組賽火藥味太濃，兩名球員因為一次凶狠攔截差啲大打出手，成隊人望住你點拆局。",
+      choices: [
+        {
+          text: "🍽️ 花 $5,000 請全隊食團建飯化解（全隊士氣高昂，體力 +8%）", action: () => {
+            if (gameState.cash < 5000) return showToast("⚠️ 資金不足 $5,000！");
+            gameState.cash -= 5000;
+            gameState.squad.forEach(p => {
+              p.morale = "極度高昂";
+              p.energy = Math.min(100, (p.energy || 100) + 8);
+            });
+            closeAndRefresh("🍻 一餐飯化解所有心結，更衣室更加團結！");
+          }
+        },
+        {
+          text: "📢 訓話要求專業看待競爭（免費，兩人體力 -8%）", action: () => {
+            star.energy = Math.max(20, (star.energy || 100) - 8);
+            subPlayer.energy = Math.max(20, (subPlayer.energy || 100) - 8);
+            closeAndRefresh("⚖️ 風波暫告一段落，但雙方仍有少許疲態。");
+          }
+        }
+      ]
+    },
+    // 19. 競技突破：定位球戰術大成
+    {
+      title: "🎯 定位球教練研究出全新角球套路！",
+      desc: "助教團隊熬夜分析聯賽對手防線漏洞，設計咗一套極具威脅嘅定位球戰術。",
+      choices: [
+        {
+          text: "⚡ 安排全隊加練掌握新套路（隨機 1 名主力進攻 +2，全隊體力 -6%）", action: () => {
+            star.att = Math.min(star.pot || 95, (star.att || star.ovr) + 2);
+            star.ovr = Math.min(star.pot || 95, Math.round(((star.att || star.ovr) + (star.def || star.ovr)) / 2));
+            gameState.squad.forEach(p => p.energy = Math.max(25, (p.energy || 100) - 6));
+            closeAndRefresh(`🎯 新定位球套路奏效！${star.name} 進攻能力 +2！`);
+          }
+        },
+        {
+          text: "📋 留返下場先用，今週保持輕鬆（全隊體力 +5%）", action: () => {
+            gameState.squad.forEach(p => p.energy = Math.min(100, (p.energy || 100) + 5));
+            closeAndRefresh("👍 輕鬆掌握理論，體能維持充沛。");
+          }
+        }
+      ]
+    },
+    // 20. 天氣突發：暴雨襲城
+    {
+      title: "⛈️ 黑色暴雨警告！球場排水系統告急",
+      desc: "天文台發出暴雨警告，球場積水嚴重，若唔即時租用抽水機，週末比賽場地會極度消耗體能。",
+      choices: [
+        {
+          text: "🔧 花 $9,000 租用緊急抽水設備（確保場地乾爽，聲望 +40）", action: () => {
+            if (gameState.cash < 9000) return showToast("⚠️ 資金不足 $9,000！");
+            gameState.cash -= 9000;
+            gameState.reputation += 40;
+            closeAndRefresh("☀️ 抽水完成！賽會讚賞你嘅危機處理能力（聲望 +40）。");
+          }
+        },
+        {
+          text: "🌧️ 節省開支，踢水戰（全隊體力 -10%）", action: () => {
+            gameState.squad.forEach(p => p.energy = Math.max(20, (p.energy || 100) - 10));
+            closeAndRefresh("🌧️ 球員喺泥漿戰中體力消耗加劇（-10%）。");
           }
         }
       ]
     }
   ];
 
-  const ev = events[Math.floor(Math.random() * events.length)];
+  // 資金緊張時，提高「董事會救命注資」出現機率！
+  let ev;
+  if (gameState.cash < 60000 && Math.random() < 0.35) {
+    ev = events[15];
+  } else {
+    ev = events[Math.floor(Math.random() * events.length)];
+  }
+
   title.innerText = ev.title;
   desc.innerText = ev.desc;
-
   choices.innerHTML = ev.choices.map((c, idx) => `
-    <button class="btn btn-primary" style="width: 100%; padding: 12px; font-size: 13px;" id="btn-choice-${idx}">${c.text}</button>
+    <button class="btn ${idx === 0 ? 'btn-primary' : 'btn-secondary'}" style="width: 100%; padding: 11px; font-size: 13px;" id="btn-choice-${idx}">${c.text}</button>
   `).join("");
 
   ev.choices.forEach((c, idx) => {
@@ -4117,6 +5063,7 @@ function triggerRandomEvent() {
 
   modal.style.display = "flex";
 }
+
 
 function setPricingMode(mode) {
   gameState.pricingMode = mode;
@@ -5442,14 +6389,13 @@ function openFinanceModal() {
   switchTab("tab-finance");
 }
 
-// ✅ 1. 財務走勢圖安全繪製函數
+// ✅ 【HD 高清版】財務走勢圖（自動適配 Retina / 4K 螢幕像素）
 function drawFinanceTrendChart() {
   try {
     const canvas = document.getElementById("finance-trend-canvas");
     if (!canvas) return;
     const ctx = canvas.getContext("2d");
 
-    // 如果沒有歷史記錄，自動初始化一筆，防止報錯
     if (!gameState.financeHistory || gameState.financeHistory.length === 0) {
       gameState.financeHistory = [{
         round: gameState.currentRound || 1,
@@ -5459,17 +6405,27 @@ function drawFinanceTrendChart() {
       }];
     }
 
-    const data = gameState.financeHistory;
-    const W = canvas.width, H = canvas.height;
+    // 1. 啟用 HD 像素適配（徹底消除模糊鋸齒）
+    const dpr = window.devicePixelRatio || 1;
+    const rect = canvas.getBoundingClientRect();
+    const W = rect.width || 760;
+    const H = rect.height || 220;
+
+    if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+      canvas.width = Math.round(W * dpr);
+      canvas.height = Math.round(H * dpr);
+    }
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.clearRect(0, 0, W, H);
 
+    const data = gameState.financeHistory;
     const padL = 68, padR = 24, padT = 20, padB = 30;
     const vals = data.map(d => d.cash || 0);
     const minVal = Math.min(...vals, 0);
     const maxVal = Math.max(...vals, 100000);
     const range = Math.max(1, maxVal - minVal);
 
-    // 背景網格線
+    // 2. 背景網格線
     ctx.strokeStyle = "rgba(255,255,255,0.08)";
     ctx.lineWidth = 1;
     ctx.font = "11px sans-serif";
@@ -5481,9 +6437,11 @@ function drawFinanceTrendChart() {
       ctx.fillText(`$${labelVal}萬`, 8, y + 4);
     }
 
-    // 繪製走勢折線
+    // 3. 繪製平滑走勢折線
     ctx.strokeStyle = "#4ade80";
-    ctx.lineWidth = 3;
+    ctx.lineWidth = 2.5;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
     ctx.beginPath();
     data.forEach((d, idx) => {
       const x = data.length === 1 ? (W - padL - padR) / 2 + padL : padL + ((W - padL - padR) * idx) / (data.length - 1);
@@ -5493,7 +6451,7 @@ function drawFinanceTrendChart() {
     });
     ctx.stroke();
 
-    // 節點圓點與週數標籤
+    // 4. 節點圓點與週數標籤
     data.forEach((d, idx) => {
       const x = data.length === 1 ? (W - padL - padR) / 2 + padL : padL + ((W - padL - padR) * idx) / (data.length - 1);
       const y = H - padB - (((d.cash || 0) - minVal) / range) * (H - padT - padB);
@@ -5508,6 +6466,7 @@ function drawFinanceTrendChart() {
     console.error("繪製財務走勢圖出錯：", e);
   }
 }
+
 
 // ✅ 2. 財務分頁渲染安全函數（Try-Catch 保護，絕對不會空白）
 function renderFinanceTab() {
