@@ -468,6 +468,10 @@ function upgradeYouthFacility(id) {
   f.cost = Math.round(f.cost * 1.45);
   f.weeklyExpense = Math.round(f.weeklyExpense * 1.25);
 
+  // ✅ 【新增】貼在 upgradeYouthFacility (第469行)、upgradeFacility (第2896行)、upgradeCommercial (第4291行) 的 updateHeaderUI() 上方
+  ensureCareerStats().facilityUpgrades++;
+  updateTaskProgress();
+
   updateHeaderUI();
   renderYouthFacilities();
   showToast(`🏗️ ${f.name} 順利升級至 Lv.${f.level}！青訓招募質量顯著提升！`);
@@ -713,6 +717,10 @@ function signYouthToProfessional(youthId) {
 
   gameState.reserves.push(p);
 
+  // ✅ 【新增】累計青訓提拔人數並更新里程碑
+  ensureCareerStats().youthSigned++;
+  updateTaskProgress();
+
   closePlayerModal();
   updateHeaderUI();
   renderYouthTab();
@@ -720,6 +728,7 @@ function signYouthToProfessional(youthId) {
   alert(`🎉 【職業合約簽署完畢！】\n${p.name} 正式簽署個人首份職業足球員合約，並已納入【預備隊 (Reserves)】！`);
   showToast(`✍️ ${p.name} 晉升至預備隊！`);
 }
+
 
 function promoteReserveToFirstTeam(playerId) {
   const idx = gameState.reserves.findIndex(p => p.id === playerId);
@@ -2199,6 +2208,12 @@ function startMatchSimulation() {
     return;
   }
 
+  // ✅ 【新增】開賽時刷新每日＋每週任務
+  if (typeof resetWeeklyAndDailyTasks === "function") {
+    resetWeeklyAndDailyTasks();
+  }
+
+
   const btn = document.getElementById("btn-play-match");
   if (btn) btn.disabled = true;
 
@@ -2407,31 +2422,6 @@ function drawPitch(ctx, bx, by) {
   ctx.fill();
 }
 
-// ✅ 【新增】統一計算每週收入明細（供比賽結算與財務分頁共用）
-function getWeeklyFinanceBreakdown(matchResult = 'draw') {
-  const stadiumLvl = gameState.facilities.find(f => f.id === 'stadium')?.level || 1;
-  const sponsorLvl = gameState.facilities.find(f => f.id === 'sponsor')?.level || 1;
-  const rep = gameState.reputation || 1200;
-
-  // 1. 聯賽轉播與商業贊助（每週固定入帳，隨聲望與贊助設施成長）
-  const tvSponsor = Math.round(65000 + rep * 25 + sponsorLvl * 8000);
-
-  // 2. 門票基礎收入（隨球場等級提升）
-  const ticketIncome = 10000 + (stadiumLvl - 1) * 8000;
-
-  // 3. 賽果獎金（贏波有明顯正回饋）
-  let resultBonus = 0;
-  if (matchResult === 'win') resultBonus = 20000;
-  else if (matchResult === 'draw') resultBonus = 8000;
-
-  return {
-    tvSponsor,
-    ticketIncome,
-    resultBonus,
-    totalIncome: tvSponsor + ticketIncome + resultBonus
-  };
-}
-
 // ✅ 統一每週基礎收入公式（供比賽結算與財務頁共用）
 function getWeeklyFinanceBreakdown(matchResult = "draw") {
   const stadiumLvl = gameState.facilities.find(f => f.id === "stadium")?.level || 1;
@@ -2471,13 +2461,6 @@ function finishMatch(userGoals, oppGoals) {
   const stadiumLvl = gameState.facilities.find(f => f.id === "stadium").level;
 
   // ✅ 【替換】賽後體力恢復（正選已在比賽中扣減，僅替補與未出賽球員恢復）
-  const curStarters = getStarters();
-  gameState.squad.forEach(p => {
-    if (!curStarters.some(s => s.id === p.id)) {
-      p.energy = Math.min(100, (p.energy ?? 100) + randomInt(15, 25));
-    }
-  });
-
   // 建議 1: 票價定價權 (Stadium level >= 3)
   let ticketMultiplier = 1.0;
   let repMultiplier = 1.0;
@@ -2573,6 +2556,11 @@ function finishMatch(userGoals, oppGoals) {
 
   updateTeamStats(gameState.custom.club, userGoals, oppGoals);
   updateTeamStats(curMatch.opponent.name, oppGoals, userGoals);
+  // ✅ 【新增】累計生涯勝場、入球與零封
+  const st = ensureCareerStats();
+  if (userGoals > oppGoals) st.totalWins++;
+  st.totalGoals += userGoals;
+  if (oppGoals === 0) st.totalCleanSheets++;
 
   simulateOtherLeagueMatches(curMatch.opponent.name);
   processPostMatchGrowth(userGoals, oppGoals);
@@ -2704,46 +2692,43 @@ function processPostMatchGrowth(uG, oG) {
   const starters = gameState.squad.filter(p => p.isStarter);
   const trainingLvl = gameState.facilities.find(f => f.id === "training").level;
   const growthMultiplier = 1 + (trainingLvl - 1) * 0.2;
-
-  // 建議 3: 防守教頭 (Defender Coach) 加成
   const defCoach = gameState.staff.find(s => s.id === "staff_def");
 
-
-  p.energy = Math.max(10, p.energy - randomInt(18, 28));
-
-  // 防守教頭加成給後衛防守成長額外 +15%
-  let defMultiplier = 1.0;
-  if (p.pos === "DF" && defCoach) {
-    defMultiplier += 0.15;
-  }
-
-  let statGainText = "無明顯增長";
-  if (p.ovr < p.pot) {
-    if (p.focus === "attack" && Math.random() < 0.65) {
-      p.att = Math.min(p.pot, p.att + Math.round(1 * growthMultiplier));
-      statGainText = `進攻屬性 +${Math.round(1 * growthMultiplier)}`;
-    } else if (p.focus === "defense" && Math.random() < 0.65) {
-      p.def = Math.min(p.pot, p.def + Math.round(1 * growthMultiplier * defMultiplier));
-      statGainText = `防守屬性 +${Math.round(1 * growthMultiplier)}`;
-    } else if (Math.random() < 0.5) {
-      p.att = Math.min(p.pot, p.att + 1);
-      statGainText = "綜合攻防微升 +1";
+  // ✅ 補回 starters.forEach 迴圈，並不再重複扣體力
+  starters.forEach(p => {
+    let defMultiplier = 1.0;
+    if (p.pos === "DF" && defCoach) {
+      defMultiplier += 0.15;
     }
-    p.ovr = Math.min(p.pot, Math.round((p.att + p.def) / 2));
-  } else {
-    statGainText = "已達天賦瓶頸 (MAX)";
-  }
 
-  const item = document.createElement("div");
-  item.style.padding = "4px 0";
-  item.style.borderBottom = "1px solid rgba(255,255,255,0.06)";
-  item.innerHTML = `<b>${p.name}</b> (${p.detailPos || p.pos}): 剩餘體能 ${p.energy}% | <span style="color: var(--accent-green);">${statGainText}</span>`;
-  reportList.appendChild(item);
+    let statGainText = "無明顯增長";
+    if (p.ovr < p.pot) {
+      if (p.focus === "attack" && Math.random() < 0.65) {
+        p.att = Math.min(p.pot, p.att + Math.round(1 * growthMultiplier));
+        statGainText = `進攻屬性 +${Math.round(1 * growthMultiplier)}`;
+      } else if (p.focus === "defense" && Math.random() < 0.65) {
+        p.def = Math.min(p.pot, p.def + Math.round(1 * growthMultiplier * defMultiplier));
+        statGainText = `防守屬性 +${Math.round(1 * growthMultiplier)}`;
+      } else if (Math.random() < 0.5) {
+        p.att = Math.min(p.pot, p.att + 1);
+        statGainText = "綜合攻防微升 +1";
+      }
+      p.ovr = Math.min(p.pot, Math.round((p.att + p.def) / 2));
+    } else {
+      statGainText = "已達天賦瓶頸 (MAX)";
+    }
 
+    const item = document.createElement("div");
+    item.style.padding = "4px 0";
+    item.style.borderBottom = "1px solid rgba(255,255,255,0.06)";
+    item.innerHTML = `<b>${p.name}</b> (${p.detailPos || p.pos}): 剩餘體能 ${p.energy}% | <span style="color: var(--accent-green);">${statGainText}</span>`;
+    reportList.appendChild(item);
+  });
 
   document.getElementById("match-report-modal").style.display = "flex";
   renderSquad();
 }
+
 
 function closeReportModal() {
   document.getElementById("match-report-modal").style.display = "none";
@@ -2922,6 +2907,7 @@ function switchTab(tabId) {
   } else if (tabId === "tab-transfer-hub") {
     renderTransferHubTab();
   } else if (tabId === "tab-tasks") {
+    if (typeof updateTaskProgress === "function") updateTaskProgress();
     renderTasksTab();
   } else if (tabId === "tab-facilities") {
     renderFacilities();
@@ -3548,6 +3534,7 @@ function scoutOpponentPlayer(playerId) {
 
   gameState.cash -= cost;
   res.player.scouted = true;
+  markDailyTaskDone("daily_scout");
 
   if (typeof OPPONENTS_DATA !== "undefined") {
     OPPONENTS_DATA.forEach(opp => {
@@ -4844,6 +4831,7 @@ function calculateRealisticAskingPrice(p, sellerClubName) {
   }
 
   // 5. 球會外交關係倍率（重頭戲！）
+  markDailyTaskDone("daily_deal");
   const rel = getClubRelation(sellerClubName);
   mult *= rel.priceMult;
   if (rel.tier === "friendly") {
@@ -5175,12 +5163,27 @@ function generateWeeklyTransferRumors() {
   renderTransferRumorsBox();
 }
 
-// C. 渲染轉會新聞欄（放於「球員市場與自由身」分頁頂部）
+// ✅ 新增：安全點擊轉會傳聞跳轉（搵到即開球員檔案，過期則自動清理並提示）
+function openPlayerFromRumor(playerId) {
+  const res = findPlayerGlobally(playerId);
+  if (res && res.player) {
+    openPlayerModal(res.player.id);
+    return;
+  }
+
+  // 搵唔到代表球員已退役／離隊／存檔舊 ID，自動移除並刷新
+  if (Array.isArray(gameState.transferRumors)) {
+    gameState.transferRumors = gameState.transferRumors.filter(r => r.playerId !== playerId);
+  }
+  showToast("⚠️ 該傳聞已過期（球員已離隊或完成轉會），已為你自動清理！");
+  renderTransferRumorsBox();
+}
+
+// ✅ 覆蓋：渲染轉會新聞欄（自動過濾已失效嘅球員傳聞，保證每則新聞 100% 撳得到）
 function renderTransferRumorsBox() {
   const box = document.getElementById("transfer-rumors-box");
   if (!box) return;
 
-  // 🛡️ 即時清理舊存檔殘留：踢走已加入我隊嘅「自由市場」假傳聞
   if (Array.isArray(gameState.transferRumors)) {
     const myIds = new Set([
       ...(gameState.squad || []).map(p => p.id),
@@ -5188,7 +5191,9 @@ function renderTransferRumorsBox() {
     ]);
     const freeIds = new Set((gameState.freeAgents || []).map(p => p.id));
 
+    // 過濾掉：1) 已經搵唔到嘅死連結球員  2) 已入我隊嘅假「自由市場」傳聞
     gameState.transferRumors = gameState.transferRumors.filter(r => {
+      if (!r.playerId || !findPlayerGlobally(r.playerId)) return false;
       if (r.tag && r.tag.includes("自由市場")) {
         return !myIds.has(r.playerId) && freeIds.has(r.playerId);
       }
@@ -5202,10 +5207,10 @@ function renderTransferRumorsBox() {
   }
 
   const itemsHtml = gameState.transferRumors.map(r => `
-    <div onclick="openPlayerModal('${r.playerId}')"
-         style="display:flex; align-items:center; gap:10px; padding:8px 10px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; cursor:pointer; transition:background 0.2s;"
-         onmouseover="this.style.background='rgba(255,255,255,0.08)'"
-         onmouseout="this.style.background='rgba(255,255,255,0.03)'">
+    <div onclick="openPlayerFromRumor('${r.playerId}')"
+      style="display:flex; align-items:center; gap:10px; padding:8px 10px; background:rgba(255,255,255,0.03); border:1px solid rgba(255,255,255,0.06); border-radius:8px; cursor:pointer; transition:background 0.2s;"
+      onmouseover="this.style.background='rgba(255,255,255,0.08)'"
+      onmouseout="this.style.background='rgba(255,255,255,0.03)'">
       <span style="font-size:10px; font-weight:800; padding:2px 6px; border-radius:4px; background:${r.tagColor}22; color:${r.tagColor}; border:1px solid ${r.tagColor}55; white-space:nowrap;">
         ${r.tag}
       </span>
@@ -5226,6 +5231,7 @@ function renderTransferRumorsBox() {
     </div>
   `;
 }
+
 
 // ✅ 快捷百分比調價輔助函數
 function adjustOfferPercentage(inputId, pct) {
@@ -5352,6 +5358,7 @@ function submitPersonalContractOffer() {
   }
 
   // 計算我方 vs 競爭對手嘅綜合吸引力分數（按性格加權）
+  markDailyTaskDone("daily_deal");
   const persId = activePersonalNeg.pers.id;
   const repWeight = persId === "ambitious" ? 1.5 : persId === "mercenary" ? 0.5 : 1.0;
   const wageWeight = persId === "mercenary" ? 1.5 : 1.0;
