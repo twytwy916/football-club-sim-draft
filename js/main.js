@@ -2485,6 +2485,7 @@ function startMatchSimulation() {
   let minute = 0;
   let userGoals = 0;
   let oppGoals = 0;
+  window.lastMatchEvents = [];
   let matchEnded = false;
   let possession = "left"; // "left" | "right"
   let carrierDot = leftDots[6];
@@ -2793,11 +2794,26 @@ function startMatchSimulation() {
 
       if (userScored) {
         userGoals++;
+        window.lastMatchEvents.push({
+          minute,
+          isUser: true,
+          scorerId: scorerDot.player.id,
+          scorerName: scorerDot.player.name,
+          assisterId: assisterDot.player.id,
+          assisterName: assisterDot.player.name
+        });
         if (commentary) {
           commentary.innerHTML = `⚽ <b>${minute}' GOAL!!</b> 【${scorerDot.player.name}】接應【${assisterDot.player.name}】妙傳插上禁區破網！ (${userGoals} - ${oppGoals})`;
         }
       } else {
         oppGoals++;
+        window.lastMatchEvents.push({
+          minute,
+          isUser: false,
+          scorerId: scorerDot.player.id,
+          scorerName: scorerDot.player.name,
+          assisterName: assisterDot.player.name
+        });
         if (commentary) {
           commentary.innerHTML = `🚨 <b>${minute}' 對手破門！</b> 【${scorerDot.player.name}】接應【${assisterDot.player.name}】直線抽射入網！ (${userGoals} - ${oppGoals})`;
         }
@@ -3222,53 +3238,250 @@ function simulateOtherLeagueMatches(playedOppName) {
   });
 }
 
+// ✅ 完整版賽後報告：MVP + 入球助攻 + 全隊評分成長表 + 傷病與紅黃牌系統
 function processPostMatchGrowth(uG, oG) {
   const reportList = document.getElementById("report-players-list");
   if (!reportList) return;
   reportList.innerHTML = "";
 
-  document.getElementById("report-match-score").innerText = `完賽比分：${uG} - ${oG} (${uG > oG ? '勝仗獲勝 🎉' : uG === oG ? '逼和對手 🤝' : '遺憾落敗 💔'})`;
+  // 稍微加寬賽後報告彈窗，令評分表格更易閱讀
+  const reportCard = document.querySelector("#match-report-modal .modal-card");
+  if (reportCard) reportCard.style.maxWidth = "640px";
 
+  document.getElementById("report-match-score").innerText =
+    `完賽比分：${uG} - ${oG} (${uG > oG ? "勝仗獲勝 🎉" : uG === oG ? "逼和對手 🤝" : "遺憾落敗 💔"})`;
+
+  const events = Array.isArray(window.lastMatchEvents) ? window.lastMatchEvents : [];
   const starters = gameState.squad.filter(p => p.isStarter);
-  const trainingLvl = gameState.facilities.find(f => f.id === "training").level;
+  const trainingLvl = (gameState.facilities?.find(f => f.id === "training") || { level: 1 }).level;
+  const medicalLvl = (gameState.facilities?.find(f => f.id === "medical") || { level: 1 }).level;
   const growthMultiplier = 1 + (trainingLvl - 1) * 0.2;
-  const defCoach = gameState.staff.find(s => s.id === "staff_def");
+  const defCoach = (gameState.staff || []).find(s => s.id === "staff_def");
 
-  // ✅ 補回 starters.forEach 迴圈，並不再重複扣體力
-  starters.forEach(p => {
-    let defMultiplier = 1.0;
-    if (p.pos === "DF" && defCoach) {
-      defMultiplier += 0.15;
+  // 1. 先處理【原本已受傷／停賽】球員嘅本週康復倒數
+  const recoveredNames = [];
+  (gameState.squad || []).forEach(p => {
+    if (!p.isStarter) {
+      if (p.injuryWeeks > 0) {
+        p.injuryWeeks--;
+        if (p.injuryWeeks === 0) {
+          p.injuryName = "";
+          recoveredNames.push(`🏥 ${p.name} 傷癒復出`);
+        }
+      }
+      if (p.suspendedWeeks > 0) {
+        p.suspendedWeeks--;
+        if (p.suspendedWeeks === 0) {
+          recoveredNames.push(`✅ ${p.name} 停賽期滿解禁`);
+        }
+      }
+    }
+  });
+
+  // 2. 計算今場 11 名正選嘅：入球、助攻、紅黃牌、受傷、評分與屬性成長
+  const injuryPool = ["大腿拉傷", "腳踝輕微扭傷", "小腿抽筋勞損", "膝部撞傷", "腹股溝不適"];
+  const disciplineLogs = [];
+  const injuryLogs = [];
+
+  const playerPerformances = starters.map(p => {
+    const goals = events.filter(e => e.isUser && e.scorerId === p.id).length;
+    const assists = events.filter(e => e.isUser && e.assisterId === p.id).length;
+
+    // 2A. 紀律罰牌判定（黃牌／紅牌）
+    let gotYellow = false;
+    let gotRed = false;
+    const cardRoll = Math.random();
+    if (cardRoll < 0.022 && p.pos !== "GK") {
+      gotRed = true;
+      p.suspendedWeeks = (p.suspendedWeeks || 0) + 1;
+      disciplineLogs.push(`🟥 <b>${p.name}</b> 嚴重犯規被直紅罰出場！（下場停賽 1 場）`);
+    } else if (cardRoll < 0.125) {
+      gotYellow = true;
+      p.yellowCards = (p.yellowCards || 0) + 1;
+      if (p.yellowCards >= 3) {
+        p.yellowCards = 0;
+        p.suspendedWeeks = (p.suspendedWeeks || 0) + 1;
+        disciplineLogs.push(`🟨 <b>${p.name}</b> 領黃牌（累積滿 3 張黃牌 → 下場停賽 1 場！）`);
+      } else {
+        disciplineLogs.push(`🟨 <b>${p.name}</b> 領取黃牌一張（本季累積 ${p.yellowCards}/3 張）`);
+      }
     }
 
-    let statGainText = "無明顯增長";
-    if (p.ovr < p.pot) {
+    // 2B. 受傷判定（體力越低越易受傷，醫療中心等級降低風險）
+    let gotInjured = false;
+    const curEnergy = p.energy !== undefined ? p.energy : 100;
+    let injuryChance = curEnergy < 50 ? 0.11 : curEnergy < 70 ? 0.05 : 0.018;
+    injuryChance *= Math.max(0.45, 1 - (medicalLvl - 1) * 0.15);
+
+    if (Math.random() < injuryChance) {
+      gotInjured = true;
+      const weeks = curEnergy < 50 ? randomInt(1, 2) : 1;
+      const injName = injuryPool[randomInt(0, injuryPool.length - 1)];
+      p.injuryWeeks = weeks;
+      p.injuryName = injName;
+      injuryLogs.push(`🏥 <b>${p.name}</b> 比賽中「${injName}」，需休戰 <b>${weeks} 週</b>！`);
+    }
+
+    // 2C. 計算今場實戰評分 (5.0 ~ 9.9)
+    let rating = 6.4;
+    if (uG > oG) rating += 0.6;
+    else if (uG === oG) rating += 0.1;
+    else rating -= 0.4;
+
+    if (oG === 0 && (p.pos === "GK" || p.pos === "DF")) rating += 0.6;
+    rating += goals * 1.1 + assists * 0.7;
+    if (gotYellow) rating -= 0.3;
+    if (gotRed) rating -= 1.4;
+    rating += ((p.ovr || 70) - 70) * 0.02 + (Math.random() - 0.45) * 0.6;
+    rating = Math.max(4.5, Math.min(9.9, Number(rating.toFixed(1))));
+    p.recentForm = rating.toFixed(2);
+
+    // 2D. 賽後屬性成長
+    let defMultiplier = 1.0;
+    if (p.pos === "DF" && defCoach) defMultiplier += 0.15;
+
+    let statGainText = "平穩";
+    let statGainColor = "#94a3b8";
+    const oldOvr = p.ovr;
+
+    if (p.ovr < p.pot && !gotInjured) {
       if (p.focus === "attack" && Math.random() < 0.65) {
-        p.att = Math.min(p.pot, p.att + Math.round(1 * growthMultiplier));
-        statGainText = `進攻屬性 +${Math.round(1 * growthMultiplier)}`;
+        const gain = Math.max(1, Math.round(1 * growthMultiplier));
+        p.att = Math.min(p.pot, p.att + gain);
+        statGainText = `進攻 +${gain}`;
+        statGainColor = "#4ade80";
       } else if (p.focus === "defense" && Math.random() < 0.65) {
-        p.def = Math.min(p.pot, p.def + Math.round(1 * growthMultiplier * defMultiplier));
-        statGainText = `防守屬性 +${Math.round(1 * growthMultiplier)}`;
+        const gain = Math.max(1, Math.round(1 * growthMultiplier * defMultiplier));
+        p.def = Math.min(p.pot, p.def + gain);
+        statGainText = `防守 +${gain}`;
+        statGainColor = "#4ade80";
       } else if (Math.random() < 0.5) {
         p.att = Math.min(p.pot, p.att + 1);
-        statGainText = "綜合攻防微升 +1";
+        statGainText = "綜合 +1";
+        statGainColor = "#38bdf8";
       }
       p.ovr = Math.min(p.pot, Math.round((p.att + p.def) / 2));
+      if (p.ovr > oldOvr) {
+        statGainText += ` (OVR ${oldOvr}➔${p.ovr})`;
+        statGainColor = "#eab308";
+      }
+    } else if (gotInjured) {
+      statGainText = "受傷停訓";
+      statGainColor = "#f87171";
     } else {
-      statGainText = "已達天賦瓶頸 (MAX)";
+      statGainText = "已達上限";
     }
 
-    const item = document.createElement("div");
-    item.style.padding = "4px 0";
-    item.style.borderBottom = "1px solid rgba(255,255,255,0.06)";
-    item.innerHTML = `<b>${p.name}</b> (${p.detailPos || p.pos}): 剩餘體能 ${p.energy}% | <span style="color: var(--accent-green);">${statGainText}</span>`;
-    reportList.appendChild(item);
+    return { player: p, goals, assists, gotYellow, gotRed, gotInjured, rating, statGainText, statGainColor };
   });
+
+  // 3. 選出全場最佳球員 (MVP)
+  const mvp = [...playerPerformances].sort((a, b) => {
+    if (b.rating !== a.rating) return b.rating - a.rating;
+    if (b.goals !== a.goals) return b.goals - a.goals;
+    if (b.assists !== a.assists) return b.assists - a.assists;
+    return (b.player.ovr || 0) - (a.player.ovr || 0);
+  })[0];
+
+  // --- 渲染區塊 1：🏅 全場最佳球員 (MVP) ---
+  if (mvp) {
+    reportList.insertAdjacentHTML("beforeend", `
+      <div style="background:rgba(234,179,8,0.12); border:1px solid #eab308; border-radius:10px; padding:10px 14px; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
+        <div>
+          <div style="font-size:11px; color:#eab308; font-weight:800;">🏅 全場最佳球員 (Man of the Match)</div>
+          <div style="font-size:15px; color:#fff; font-weight:800; margin-top:2px;">
+            ${mvp.player.name} <span style="font-size:11px; color:#38bdf8;">(${mvp.player.detailPos || mvp.player.pos} · OVR ${mvp.player.ovr})</span>
+          </div>
+          <div style="font-size:11px; color:#cbd5e1; margin-top:2px;">
+            今場貢獻：<b>${mvp.goals}</b> 入球 · <b>${mvp.assists}</b> 助攻
+          </div>
+        </div>
+        <div style="font-size:22px; font-weight:900; color:#4ade80; background:rgba(0,0,0,0.4); padding:6px 14px; border-radius:8px; border:1px solid rgba(74,222,128,0.4);">
+          ${mvp.rating.toFixed(1)}
+        </div>
+      </div>
+    `);
+  }
+
+  // --- 渲染區塊 2：⚽ 入球與助攻時間軸 ---
+  const eventsHtml = events.length === 0
+    ? `<div style="font-size:12px; color:var(--text-muted);">雙方今場互交白卷，未有入球紀錄。</div>`
+    : events.map(e => e.isUser
+      ? `<div style="font-size:12px; color:#4ade80; padding:2px 0;">⚽ <b>${e.minute}'</b> ${e.scorerName} <span style="color:#94a3b8;">(助攻: ${e.assisterName})</span></div>`
+      : `<div style="font-size:12px; color:#f87171; padding:2px 0;">🚨 <b>${e.minute}'</b> 對手 ${e.scorerName} <span style="color:#94a3b8;">(助攻: ${e.assisterName})</span></div>`
+    ).join("");
+
+  reportList.insertAdjacentHTML("beforeend", `
+    <div style="background:rgba(0,0,0,0.28); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:10px 12px; margin-bottom:10px;">
+      <div style="font-size:11px; font-weight:800; color:#38bdf8; margin-bottom:5px;">⚽ 入球與助攻名單</div>
+      ${eventsHtml}
+    </div>
+  `);
+
+  // --- 渲染區塊 3：🏥 傷病與紀律（紅黃牌）紀錄 ---
+  const allAlerts = [...injuryLogs, ...disciplineLogs, ...recoveredNames];
+  const alertsHtml = allAlerts.length === 0
+    ? `<div style="font-size:12px; color:#4ade80;">✅ 今場沒有球員受傷或領取紅黃牌，全隊紀律良好！</div>`
+    : allAlerts.map(msg => `<div style="font-size:12px; color:#f1f5f9; padding:2px 0;">${msg}</div>`).join("");
+
+  reportList.insertAdjacentHTML("beforeend", `
+    <div style="background:rgba(239,68,68,0.07); border:1px solid rgba(239,68,68,0.28); border-radius:10px; padding:10px 12px; margin-bottom:12px;">
+      <div style="font-size:11px; font-weight:800; color:#fca5a5; margin-bottom:5px;">🏥 傷病與紀律被罰紀錄</div>
+      ${alertsHtml}
+    </div>
+  `);
+
+  // --- 渲染區塊 4：📊 全場正選球員評分與成長明細表 ---
+  const rowsHtml = playerPerformances
+    .sort((a, b) => b.rating - a.rating)
+    .map(item => {
+      const p = item.player;
+      const isMvp = mvp && mvp.player.id === p.id;
+      const badges = [
+        isMvp ? "🏅" : "",
+        item.goals > 0 ? `⚽x${item.goals}` : "",
+        item.assists > 0 ? `👟x${item.assists}` : "",
+        item.gotYellow ? "🟨" : "",
+        item.gotRed ? "🟥" : "",
+        item.gotInjured ? "🏥" : ""
+      ].filter(Boolean).join(" ");
+
+      const rateColor = item.rating >= 7.8 ? "#4ade80" : item.rating >= 6.8 ? "#38bdf8" : item.rating >= 6.0 ? "#eab308" : "#f87171";
+      const engColor = p.energy < 50 ? "#f87171" : p.energy < 75 ? "#eab308" : "#4ade80";
+
+      return `
+        <tr style="border-bottom:1px solid rgba(255,255,255,0.06);">
+          <td style="padding:6px 4px; font-weight:bold; color:#fff;">${p.name} <span style="font-size:10px; color:#94a3b8;">(${p.detailPos || p.pos})</span></td>
+          <td style="padding:6px 4px; text-align:center; font-size:11px;">${badges || "-"}</td>
+          <td style="padding:6px 4px; text-align:center; font-weight:900; color:${rateColor};">${item.rating.toFixed(1)}</td>
+          <td style="padding:6px 4px; text-align:center; color:${engColor};">${p.energy}%</td>
+          <td style="padding:6px 4px; text-align:right; color:${item.statGainColor}; font-weight:600;">${item.statGainText}</td>
+        </tr>
+      `;
+    }).join("");
+
+  reportList.insertAdjacentHTML("beforeend", `
+    <div style="background:rgba(15,23,42,0.7); border:1px solid rgba(255,255,255,0.08); border-radius:10px; padding:10px; max-height:240px; overflow-y:auto;">
+      <div style="font-size:11px; font-weight:800; color:var(--accent-gold); margin-bottom:6px;">📊 全場正選評分與成長明細</div>
+      <table style="width:100%; border-collapse:collapse; font-size:11.5px;">
+        <thead>
+          <tr style="color:#94a3b8; border-bottom:1px solid rgba(255,255,255,0.12); text-align:left;">
+            <th style="padding:4px;">球員</th>
+            <th style="padding:4px; text-align:center;">事件</th>
+            <th style="padding:4px; text-align:center;">評分</th>
+            <th style="padding:4px; text-align:center;">體能</th>
+            <th style="padding:4px; text-align:right;">成長數值</th>
+          </tr>
+        </thead>
+        <tbody>${rowsHtml}</tbody>
+      </table>
+    </div>
+  `);
 
   document.getElementById("match-report-modal").style.display = "flex";
   renderSquad();
+  if (typeof saveGame === "function") saveGame();
 }
-
 
 function closeReportModal() {
   document.getElementById("match-report-modal").style.display = "none";
@@ -6564,3 +6777,22 @@ function cashOutSellOnClause(historyIdx, buyoutCash) {
   showToast(`💰 已買斷 ${item.playerName} 嘅 ${item.sellOn}% 二次分成條款，即時套現 $${buyoutCash.toLocaleString()}！`);
 }
 
+// ✅ 開波前自動檢查正選有冇受傷／停賽球員
+if (typeof startMatchSimulation === "function") {
+  const _origStartSim = startMatchSimulation;
+  startMatchSimulation = function () {
+    const starters = (gameState.squad || []).filter(p => p.isStarter);
+    const unavailable = starters.filter(p => (p.injuryWeeks || 0) > 0 || (p.suspendedWeeks || 0) > 0);
+    const healthySubs = (gameState.squad || []).filter(p => !p.isStarter && !(p.injuryWeeks > 0) && !(p.suspendedWeeks > 0));
+
+    if (unavailable.length > 0 && healthySubs.length >= unavailable.length) {
+      const names = unavailable.map(p =>
+        `${p.name}(${p.injuryWeeks > 0 ? `🏥傷缺${p.injuryWeeks}週` : `🟥停賽${p.suspendedWeeks}場`})`
+      ).join("、");
+      showToast(`⚠️ 正選有傷停球員：${names}！請先到「一隊主力」換入健康後備再開始比賽。`);
+      switchTab("tab-squad");
+      return;
+    }
+    return _origStartSim();
+  };
+}
